@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
+import { analyzeWaveguide } from "../engine/analysisEngine.js";
 
 export default function useWaveguideState() {
   const [values, setValues] = useState({
@@ -10,5 +11,17 @@ export default function useWaveguideState() {
   });
 
   const updateValue = (key, value) => setValues((current) => ({ ...current, [key]: value }));
-  return { values, updateValue };
+
+  const analysis = useMemo(() => {
+    const aMm = parseFloat(values.a) || 0;
+    const bMm = parseFloat(values.b) || 0;
+    const fGHz = parseFloat(values.f) || 0;
+    const mMax = parseInt(values.mMax, 10) || 0;
+    const nMax = parseInt(values.nMax, 10) || 0;
+
+    return analyzeWaveguide({ aMm, bMm, fGHz, mMax, nMax });
+  }, [values]);
+
+  return { values, updateValue, analysis };
 }
+

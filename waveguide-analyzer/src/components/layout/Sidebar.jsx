@@ -1,8 +1,9 @@
 import React, { useState } from "react";
-import { Activity, Box, Gauge, Layers3, Menu, Search, SquareFunction, X } from "lucide-react";
+import { Activity, Box, Gauge, Layers3, Menu, Search, SquareFunction, ShieldCheck, X } from "lucide-react";
 import { routes } from "../../app/routes";
 
-const icons = [Gauge, Search, Layers3, Activity, Box, SquareFunction];
+const icons = [Gauge, Search, Layers3, Activity, ShieldCheck, Box, SquareFunction];
+
 
 export default function Sidebar({ path, onNavigate }) {
   const [open, setOpen] = useState(false);

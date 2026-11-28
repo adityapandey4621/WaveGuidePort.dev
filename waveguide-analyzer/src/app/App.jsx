@@ -5,6 +5,7 @@ import Dashboard from "../pages/Dashboard";
 import ModeExplorer from "../pages/ModeExplorer";
 import CutoffAnalysis from "../pages/CutoffAnalysis";
 import PropagationAnalysis from "../pages/PropagationAnalysis";
+import TestRunner from "../pages/TestRunner";
 import Visualizations from "../pages/Visualizations";
 import Theory from "../pages/Theory";
 
@@ -13,9 +14,11 @@ const pages = {
   "/modes": ModeExplorer,
   "/cutoff": CutoffAnalysis,
   "/propagation": PropagationAnalysis,
+  "/tests": TestRunner,
   "/visualizations": Visualizations,
   "/theory": Theory
 };
+
 
 export default function App() {
   const [path, setPath] = useState("/");
