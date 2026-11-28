@@ -1,15 +1,33 @@
 import React from "react";
 
-const styles = {
-  Propagating: "border-emerald/30 bg-emerald/10 text-emerald",
-  "At Cutoff": "border-amber/30 bg-amber/10 text-amber",
-  Evanescent: "border-rose/30 bg-rose/10 text-rose"
+const STATUS_STYLES = {
+  Propagating: "border-[var(--wg-prop-border)] bg-[var(--wg-prop-bg)] text-[var(--wg-prop-fg)]",
+  "At Cutoff": "border-[var(--wg-cutoff-border)] bg-[var(--wg-cutoff-bg)] text-[var(--wg-cutoff-fg)]",
+  Cutoff: "border-[var(--wg-cutoff-border)] bg-[var(--wg-cutoff-bg)] text-[var(--wg-cutoff-fg)]",
+  Evanescent: "border-[var(--wg-evan-border)] bg-[var(--wg-evan-bg)] text-[var(--wg-evan-fg)]"
 };
 
 export default function StatusBadge({ status = "Evanescent" }) {
+  const display = status === "Cutoff" ? "At Cutoff" : status;
   return (
-    <span className={`inline-flex rounded-full border px-2 py-1 text-xs ${styles[status] ?? styles.Evanescent}`}>
-      {status}
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ${
+        STATUS_STYLES[status] ?? STATUS_STYLES.Evanescent
+      }`}
+    >
+      <span
+        className="h-1.5 w-1.5 rounded-full"
+        style={{
+          backgroundColor:
+            display === "Propagating"
+              ? "var(--wg-prop)"
+              : display === "At Cutoff"
+                ? "var(--wg-cutoff)"
+                : "var(--wg-evan)"
+        }}
+        aria-hidden="true"
+      />
+      {display}
     </span>
   );
 }

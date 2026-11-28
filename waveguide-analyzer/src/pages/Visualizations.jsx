@@ -1,85 +1,154 @@
-import React, { useState, useEffect } from "react";
-import useWaveguideState from "../hooks/useWaveguideState";
-import WaveguideInputForm from "../components/forms/WaveguideInputForm";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
+import { useWaveguide } from "../context/WaveguideContext";
+import SampleDataBanner from "../components/common/SampleDataBanner";
+import ModeLabel from "../components/common/ModeLabel";
 import FieldPattern from "../visualizations/FieldPattern";
 
+const LazyWaveguide3D = React.lazy(() => import("../visualizations/Waveguide3D"));
+
 export default function Visualizations() {
-  const { values, updateValue, analysis } = useWaveguideState();
-  const [selectedModeId, setSelectedModeId] = useState("TE10");
+  const { analysis } = useWaveguide();
+  const [selectedId, setSelectedId] = useState("");
+  const [show3D, setShow3D] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
 
   useEffect(() => {
-    if (analysis.modes.length > 0 && !analysis.modeIndex.has(selectedModeId)) {
-      setSelectedModeId(analysis.modes[0].id);
-    }
-  }, [analysis.modes, analysis.modeIndex, selectedModeId]);
+    const mq = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    if (!mq) return undefined;
+    const sync = () => setReducedMotion(mq.matches);
+    sync();
+    mq.addEventListener?.("change", sync);
+    return () => mq.removeEventListener?.("change", sync);
+  }, []);
 
-  const activeMode = analysis.modeIndex.get(selectedModeId) || analysis.dominantMode || null;
+  const modes = analysis?.modes || [];
+  const selectedMode = useMemo(() => {
+    if (!modes.length) return null;
+    return modes.find((m) => m.id === selectedId) || modes[0];
+  }, [modes, selectedId]);
+
+  const topModes = useMemo(() => {
+    if (!analysis) return [];
+    const set = new Set(analysis.topFive);
+    return analysis.modes.filter((m) => set.has(m.id));
+  }, [analysis]);
+
+  if (!analysis) {
+    return (
+      <section className="wg-card p-6 text-sm text-[var(--wg-ink2)]">
+        Enter valid waveguide dimensions on the Dashboard to render transverse field visualizations.
+      </section>
+    );
+  }
 
   return (
     <div className="space-y-5">
-      {analysis.error && (
-        <div className="rounded-md border border-amber/40 bg-amber/10 p-3 text-sm text-amber">
-          <strong>Validation notice:</strong> {analysis.error}
-        </div>
-      )}
+      <SampleDataBanner show={Boolean(analysis.isMock)} />
 
-      <WaveguideInputForm values={values} onChange={updateValue} />
-
-      <section className="panel p-5">
-        <div className="mb-4 flex flex-col gap-3 border-b border-hairline pb-4 sm:flex-row sm:items-center sm:justify-between">
+      <section className="wg-card p-5 md:p-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-4 border-b border-[var(--wg-line)] pb-4">
           <div>
-            <h2 className="text-sm font-semibold text-slate-100">
-              2D Electromagnetic Field & Propagation Animator
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-400">
-              Live cross-sectional field distribution and longitudinal wave propagation driven by your waveguide outputs.
+            <h1 className="text-lg font-semibold">2D Electromagnetic Field &amp; Propagation Animator</h1>
+            <p className="text-xs text-[var(--wg-ink2)]">
+              Live cross-sectional field distribution and port-to-port propagation for {analysis.input.aMm} × {analysis.input.bMm} mm
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="text-xs text-slate-400">
-              Active Mode:
-              <select
-                value={activeMode?.id || ""}
-                onChange={(e) => setSelectedModeId(e.target.value)}
-                className="ml-2 rounded border border-hairline bg-slate-900 px-2.5 py-1.5 font-mono text-xs text-cyan focus:border-cyan focus:outline-none"
-              >
-                {analysis.modes.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.id} ({m.fcGHz.toFixed(2)} GHz · {m.status})
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
+          <label className="flex items-center gap-2 text-xs text-[var(--wg-ink2)]">
+            <span>Active Mode</span>
+            <select
+              aria-label="Select mode for field visualization"
+              value={selectedMode?.id || ""}
+              onChange={(e) => setSelectedId(e.target.value)}
+              className="wg-pill border border-[var(--wg-line)] bg-[var(--wg-paper)] px-3.5 py-1.5 font-mono text-xs text-[var(--wg-ink)]"
+            >
+              {modes.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.id} ({m.fcGHz.toFixed(2)} GHz · {m.status})
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
 
-        {/* Quick-select top mode pills */}
-        {analysis.topFiveModes.length > 0 && (
+        {topModes.length > 0 ? (
           <div className="mb-4 flex flex-wrap items-center gap-2">
-            <span className="text-[11px] uppercase tracking-wider text-slate-500">Top Modes:</span>
-            {analysis.topFiveModes.map((m) => {
-              const active = activeMode?.id === m.id;
+            <span className="wg-kicker">Top Modes:</span>
+            {topModes.map((m) => {
+              const active = selectedMode?.id === m.id;
               return (
                 <button
                   key={m.id}
-                  onClick={() => setSelectedModeId(m.id)}
-                  className={`rounded px-2.5 py-1 font-mono text-xs transition ${
+                  type="button"
+                  onClick={() => setSelectedId(m.id)}
+                  className={`wg-pill border px-3 py-1 text-xs transition ${
                     active
-                      ? "border border-cyan bg-cyan/15 text-cyan"
-                      : "border border-hairline bg-slate-900/50 text-slate-400 hover:text-slate-200"
+                      ? "border-transparent bg-[var(--wg-ink)] text-[var(--wg-paper)]"
+                      : "border-[var(--wg-line)] text-[var(--wg-ink2)] hover:text-[var(--wg-ink)]"
                   }`}
                 >
-                  {m.type}<sub>{m.m}{m.n}</sub>
+                  <ModeLabel mode={m} />
                 </button>
               );
             })}
           </div>
-        )}
+        ) : null}
 
-        <FieldPattern mode={activeMode} inputs={analysis.inputs} />
+        <FieldPattern
+          mode={selectedMode}
+          inputs={analysis.input}
+          aMm={analysis.input.aMm}
+          bMm={analysis.input.bMm}
+          fGHz={analysis.input.fGHz}
+          reducedMotion={reducedMotion}
+        />
+        <p className="mt-3 font-mono text-[11px] text-[var(--wg-ink2)]">
+          {selectedMode?.type === "TE"
+            ? "TE: Ex ∝ (n/b)cos(mπx/a)sin(nπy/b), Ey ∝ −(m/a)sin(mπx/a)cos(nπy/b)"
+            : "TM: Ex ∝ (m/a)cos(mπx/a)sin(nπy/b), Ey ∝ (n/b)sin(mπx/a)cos(nπy/b)"}
+        </p>
+      </section>
+
+      <section className="wg-card p-5 md:p-6">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-semibold">3D Waveguide Envelope</h2>
+            <p className="text-xs text-[var(--wg-ink2)]">
+              {reducedMotion ? "Static orientation (reduced motion active)" : "Interactive Three.js preview"}
+            </p>
+          </div>
+          <button type="button" onClick={() => setShow3D((v) => !v)} className="wg-btn-outline text-xs">
+            {show3D ? "Hide 3D view" : "Load 3D view"}
+          </button>
+        </div>
+
+        {show3D ? (
+          <Suspense
+            fallback={
+              <div className="grid h-72 place-items-center rounded-2xl border border-[var(--wg-line)] text-xs text-[var(--wg-ink2)]">
+                Loading 3D waveguide geometry…
+              </div>
+            }
+          >
+            <LazyWaveguide3D
+              aMm={analysis.input.aMm}
+              bMm={analysis.input.bMm}
+              modeId={selectedMode?.id}
+              reducedMotion={reducedMotion}
+            />
+          </Suspense>
+        ) : (
+          <div className="grid h-56 place-items-center rounded-2xl border border-dashed border-[var(--wg-line)] p-6 text-center text-xs text-[var(--wg-ink2)]">
+            <div>
+              <p className="font-medium text-[var(--wg-ink)]">3D geometry loads on demand</p>
+              <p className="mt-1">
+                Proportions: {analysis.input.aMm} mm × {analysis.input.bMm} mm. Click &ldquo;Load 3D view&rdquo; to
+                mount the WebGL viewport.
+              </p>
+            </div>
+          </div>
+        )}
       </section>
     </div>
   );
 }
-

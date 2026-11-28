@@ -1,55 +1,85 @@
 import React from "react";
 import StatusBadge from "../common/StatusBadge";
+import ModeLabel from "../common/ModeLabel";
+import { formatFreqGHz, formatImpedance, formatQuantity } from "../../utils/formatters";
 
-export default function ModeDataTable({ modes = [] }) {
-  if (!modes || modes.length === 0) {
+export default function ModeDataTable({ modes = [], showImpedance = false, showRank = false, rankOffset = 0 }) {
+  if (!modes || !modes.length) {
     return (
-      <div className="p-8 text-center text-sm text-slate-500">
-        No modes generated or matching the criteria.
+      <div className="px-5 py-10 text-center text-sm text-[var(--wg-ink2)]">
+        No modes match the current configuration or filter.
       </div>
     );
   }
 
   return (
     <div className="technical-scrollbar overflow-x-auto">
-      <table className="w-full min-w-[760px] text-left text-sm">
-        <thead className="border-b border-hairline">
+      <table className="w-full min-w-[780px] text-left text-sm">
+        <thead className="border-b border-[var(--wg-line)]">
           <tr>
-            {["Mode", "Type", "Cutoff (fc)", "Status", "β (rad/m)", "α (Np/m)", "vp (m/s)", "vg (m/s)"].map((column) => (
-              <th key={column} className="table-head px-4 py-3">{column}</th>
-            ))}
+            {showRank ? <th className="table-head px-4 py-3">#</th> : null}
+            <th className="table-head px-4 py-3">Mode</th>
+            <th className="table-head px-4 py-3">Type</th>
+            <th className="table-head px-4 py-3">Cutoff (fc)</th>
+            <th className="table-head px-4 py-3">Status</th>
+            <th className="table-head px-4 py-3">β (rad/m)</th>
+            <th className="table-head px-4 py-3">α (Np/m)</th>
+            <th className="table-head px-4 py-3">vp (m/s)</th>
+            <th className="table-head px-4 py-3">vg (m/s)</th>
+            {showImpedance ? (
+              <>
+                <th className="table-head px-4 py-3">Z_TE (Ω)</th>
+                <th className="table-head px-4 py-3">Z_TM (Ω)</th>
+              </>
+            ) : null}
           </tr>
         </thead>
         <tbody>
-          {modes.map((mode) => {
-            const betaDisplay = typeof mode.beta === "number" ? mode.beta.toFixed(2) : (mode.beta || "N/A");
-            const alphaDisplay = typeof mode.alpha === "number" ? mode.alpha.toFixed(2) : (mode.alpha || "N/A");
-            const vpDisplay = typeof mode.vp === "number" ? (mode.vp === Infinity ? "∞" : mode.vp.toExponential(2)) : (mode.vp || "N/A");
-            const vgDisplay = typeof mode.vg === "number" ? mode.vg.toExponential(2) : (mode.vg || "N/A");
-            const cutoffDisplay = mode.fc || (typeof mode.fcGHz === "number" ? `${mode.fcGHz.toFixed(3)} GHz` : "—");
-
+          {modes.map((mode, idx) => {
+            const fcText = mode.fcGHz !== undefined ? formatFreqGHz(mode.fcGHz) : mode.fc || "N/A";
+            const isTE = mode.type === "TE";
             return (
-              <tr key={mode.id} className="border-b border-hairline/70 hover:bg-slate-800/20">
-                <td className="px-4 py-3 font-mono text-cyan">
-                  {mode.type}<sub>{mode.m}{mode.n}</sub>
-                  {mode.isDominant && (
-                    <span className="ml-2 rounded border border-cyan/40 bg-cyan/10 px-1.5 py-0.5 text-[10px] text-cyan">
-                      DOMINANT
+              <tr
+                key={mode.id}
+                className="border-b border-[var(--wg-line)] last:border-b-0 hover:bg-black/[0.02] dark:hover:bg-white/[0.03]"
+              >
+                {showRank ? (
+                  <td className="px-4 py-3 font-mono text-xs text-[var(--wg-ink2)]">{rankOffset + idx + 1}</td>
+                ) : null}
+                <td className="px-4 py-3 text-[var(--wg-accent-fg)]">
+                  <ModeLabel mode={mode} />
+                  {mode.isDominant ? (
+                    <span className="ml-2 rounded-full bg-[var(--wg-soft)] px-2 py-0.5 font-sans text-[10px] font-semibold text-[#10150d]">
+                      Dominant
                     </span>
-                  )}
-                  {mode.isDegenerate && (
-                    <span className="ml-1.5 rounded border border-amber/40 bg-amber/10 px-1 py-0.5 text-[10px] text-amber">
+                  ) : null}
+                  {mode.isDegenerate ? (
+                    <span className="ml-1.5 rounded-full border border-[var(--wg-cutoff-border)] bg-[var(--wg-cutoff-bg)] px-2 py-0.5 font-sans text-[10px] font-semibold text-[var(--wg-cutoff-fg)]">
                       DEG
                     </span>
-                  )}
+                  ) : null}
                 </td>
-                <td className="px-4 py-3 text-slate-400">{mode.type}</td>
-                <td className="px-4 py-3 font-mono">{cutoffDisplay}</td>
-                <td className="px-4 py-3"><StatusBadge status={mode.status} /></td>
-                <td className="px-4 py-3 font-mono text-slate-400">{betaDisplay}</td>
-                <td className="px-4 py-3 font-mono text-slate-400">{alphaDisplay}</td>
-                <td className="px-4 py-3 font-mono text-slate-400">{vpDisplay}</td>
-                <td className="px-4 py-3 font-mono text-slate-400">{vgDisplay}</td>
+                <td className="px-4 py-3 text-[var(--wg-ink2)]">{mode.type}</td>
+                <td className="px-4 py-3 font-mono">{fcText}</td>
+                <td className="px-4 py-3">
+                  <StatusBadge status={mode.status} />
+                </td>
+                <td className="px-4 py-3 font-mono text-[var(--wg-ink2)]">{formatQuantity(mode.beta, 2)}</td>
+                <td className="px-4 py-3 font-mono text-[var(--wg-ink2)]">{formatQuantity(mode.alpha, 2)}</td>
+                <td className="px-4 py-3 font-mono text-[var(--wg-ink2)]">{formatQuantity(mode.vp, 2)}</td>
+                <td className="px-4 py-3 font-mono text-[var(--wg-ink2)]">{formatQuantity(mode.vg, 2)}</td>
+                {showImpedance ? (
+                  <>
+                    <td className={`px-4 py-3 font-mono ${isTE ? "font-semibold text-[var(--wg-ink)]" : "text-[var(--wg-ink2)]"}`}>
+                      {formatImpedance(mode.zTE)}
+                      {isTE ? "*" : ""}
+                    </td>
+                    <td className={`px-4 py-3 font-mono ${!isTE ? "font-semibold text-[var(--wg-ink)]" : "text-[var(--wg-ink2)]"}`}>
+                      {formatImpedance(mode.zTM)}
+                      {!isTE ? "*" : ""}
+                    </td>
+                  </>
+                ) : null}
               </tr>
             );
           })}
@@ -58,4 +88,3 @@ export default function ModeDataTable({ modes = [] }) {
     </div>
   );
 }
-
