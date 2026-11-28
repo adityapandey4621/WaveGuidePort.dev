@@ -10,25 +10,26 @@
 - [x] Marked complete after successful build and focused test verification
 
 ## Phase 2 — Pure Electromagnetic Engine
-- [ ] Constants
-- [ ] Mode generation
-- [ ] Cutoff calculations
-- [ ] Propagation regime calculations
-- [ ] Analysis pipeline
+- [x] Constants
+- [x] Mode generation
+- [x] Cutoff calculations
+- [x] Propagation regime calculations
+- [x] Analysis pipeline
 
 ## Phase 3 — Custom DSA
-- [ ] Merge sort
-- [ ] Binary search
-- [ ] Map lookup
-- [ ] Frequency/range filters
-- [ ] Set deduplication
+- [x] Merge sort
+- [x] Binary search
+- [x] Map lookup
+- [x] Frequency/range filters
+- [x] Set deduplication
 
 ## Phase 4 — Vitest and Numerical Validation
-- [ ] WR-90 fixtures
-- [ ] WR-62 fixtures
-- [ ] Boundary tests
-- [ ] Degeneracy tests
-- [ ] Property tests
+- [x] WR-90 fixtures
+- [x] WR-62 fixtures
+- [x] Boundary tests
+- [x] Degeneracy tests
+- [x] Property tests
+
 
 ## Phase 5 — Live Dashboard
 ## Phase 6 — Mode and Cutoff Views
