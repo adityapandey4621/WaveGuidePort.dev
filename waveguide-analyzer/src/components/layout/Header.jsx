@@ -1,19 +1,160 @@
-import React from "react";
-import { Wifi } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { Link, NavLink } from "react-router-dom";
+import { Menu, Moon, Sun, X } from "lucide-react";
 import { routes } from "../../app/routes";
+import { useTheme } from "../../context/ThemeContext";
+import { useWaveguide } from "../../context/WaveguideContext";
 
-export default function Header({ path }) {
-  const route = routes.find((item) => item.path === path) ?? routes[0];
+export default function Header() {
+  const { scheme, toggleScheme } = useTheme();
+  const { rawInputs } = useWaveguide();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  useEffect(() => {
+    if (!drawerOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === "Escape") setDrawerOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [drawerOpen]);
+
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-hairline bg-obsidian/95 px-4 pl-16 backdrop-blur md:px-6 md:pl-6">
-      <div>
-        <div className="text-sm font-medium">{route.label}</div>
-        <div className="font-mono text-xs text-slate-500">WR-90 · Air-filled · X-band</div>
-      </div>
-      <div className="flex items-center gap-2 text-xs text-slate-400">
-        <Wifi size={14} className="text-emerald" />
-        <span className="hidden sm:inline">Browser Engine</span>
-      </div>
-    </header>
+    <>
+      <header className="no-print sticky top-3 z-40 mx-auto w-full max-w-[1320px] px-3 sm:px-6">
+        <div className="flex h-14 items-center justify-between gap-3 rounded-full border border-[var(--wg-line)] bg-[var(--wg-card)]/85 px-4 shadow-sm backdrop-blur-md">
+          <div className="flex items-center gap-3">
+            <Link to="/" className="flex items-center gap-2 font-semibold tracking-tight text-[var(--wg-ink)]">
+              <span
+                className="grid h-7 w-7 place-items-center rounded-full bg-[var(--wg-soft)] text-xs font-bold text-[#10150d]"
+                aria-hidden="true"
+              >
+                WG
+              </span>
+              <span>WaveGuide</span>
+            </Link>
+            <span className="hidden rounded-full border border-[var(--wg-line)] px-3 py-1 font-mono text-xs text-[var(--wg-ink2)] sm:inline-flex">
+              {rawInputs.a || "—"} × {rawInputs.b || "—"} mm · {rawInputs.f || "—"} GHz
+            </span>
+          </div>
+
+          <nav aria-label="Analyzer routes" className="hidden items-center gap-1 lg:flex">
+            {routes.map((route) => (
+              <NavLink
+                key={route.path}
+                to={route.path}
+                end={route.path === "/app"}
+                className={({ isActive }) =>
+                  `rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                    isActive
+                      ? "bg-[var(--wg-ink)] text-[var(--wg-paper)]"
+                      : "text-[var(--wg-ink2)] hover:text-[var(--wg-ink)]"
+                  }`
+                }
+              >
+                {route.shortLabel}
+              </NavLink>
+            ))}
+          </nav>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleScheme}
+              aria-label={scheme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+              className="grid h-9 w-9 place-items-center rounded-full border border-[var(--wg-line)] text-[var(--wg-ink)] hover:border-[var(--wg-ink)]"
+            >
+              {scheme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              aria-label="Open navigation menu"
+              aria-expanded={drawerOpen}
+              className="grid h-9 w-9 place-items-center rounded-full border border-[var(--wg-line)] text-[var(--wg-ink)] lg:hidden"
+            >
+              <Menu size={16} />
+            </button>
+          </div>
+        </div>
+
+        <nav
+          aria-label="Analyzer tabs"
+          className="technical-scrollbar mt-2 flex items-center gap-1.5 overflow-x-auto pb-1 lg:hidden"
+        >
+          {routes.map((route) => (
+            <NavLink
+              key={route.path}
+              to={route.path}
+              end={route.path === "/app"}
+              className={({ isActive }) =>
+                `shrink-0 rounded-full border px-3 py-1 text-xs font-medium ${
+                  isActive
+                    ? "border-transparent bg-[var(--wg-ink)] text-[var(--wg-paper)]"
+                    : "border-[var(--wg-line)] bg-[var(--wg-card)] text-[var(--wg-ink2)]"
+                }`
+              }
+            >
+              {route.shortLabel}
+            </NavLink>
+          ))}
+        </nav>
+      </header>
+
+      {drawerOpen ? (
+        <div className="no-print fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation menu">
+          <button
+            type="button"
+            aria-label="Close navigation backdrop"
+            className="fixed inset-0 bg-black/50 backdrop-blur-sm"
+            onClick={() => setDrawerOpen(false)}
+          />
+          <div className="fixed inset-y-0 right-0 z-10 flex w-72 flex-col justify-between border-l border-[var(--wg-line)] bg-[var(--wg-paper)] p-5">
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="font-semibold">WaveGuide Analyzer</span>
+                <button
+                  type="button"
+                  aria-label="Close navigation menu"
+                  onClick={() => setDrawerOpen(false)}
+                  className="grid h-9 w-9 place-items-center rounded-full border border-[var(--wg-line)]"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+              <div className="mt-3 rounded-2xl border border-[var(--wg-line)] bg-[var(--wg-card)] px-3 py-2 font-mono text-xs text-[var(--wg-ink2)]">
+                {rawInputs.a || "—"} × {rawInputs.b || "—"} mm · {rawInputs.f || "—"} GHz
+              </div>
+              <nav className="mt-5 flex flex-col gap-1.5">
+                {routes.map((route) => (
+                  <NavLink
+                    key={route.path}
+                    to={route.path}
+                    end={route.path === "/app"}
+                    onClick={() => setDrawerOpen(false)}
+                    className={({ isActive }) =>
+                      `rounded-full px-4 py-2.5 text-sm font-medium ${
+                        isActive
+                          ? "bg-[var(--wg-ink)] text-[var(--wg-paper)]"
+                          : "text-[var(--wg-ink2)] hover:bg-[var(--wg-card)] hover:text-[var(--wg-ink)]"
+                      }`
+                    }
+                  >
+                    {route.label}
+                  </NavLink>
+                ))}
+              </nav>
+            </div>
+            <Link
+              to="/"
+              onClick={() => setDrawerOpen(false)}
+              className="wg-btn-outline w-full justify-center"
+            >
+              Back to landing
+            </Link>
+          </div>
+        </div>
+      ) : null}
+    </>
   );
 }

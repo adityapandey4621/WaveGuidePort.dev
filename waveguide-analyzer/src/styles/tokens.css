@@ -1,0 +1,176 @@
+/* WaveGuide Analyzer design tokens — mirrored from Overstory paper-and-ink palette */
+.wg-root {
+  --wg-ink: #10150d;
+  --wg-ink2: #4b5546;
+  --wg-paper: #f4f6f0;
+  --wg-card: #ffffff;
+  --wg-mist: #e6eff5;
+  --wg-line: rgba(16, 21, 13, 0.12);
+  --wg-accent: #3d6a12;
+  --wg-accent-fg: #3d6a12;
+  --wg-leaf2: #6f9a2a;
+  --wg-soft: #c4dc52;
+  --wg-forest: #0e1a10;
+
+  /* Status colors preserved from UI/UX Guidelines */
+  --wg-prop: #10b981;
+  --wg-prop-fg: #047857;
+  --wg-prop-bg: rgba(16, 185, 129, 0.12);
+  --wg-prop-border: rgba(16, 185, 129, 0.35);
+
+  --wg-cutoff: #f59e0b;
+  --wg-cutoff-fg: #b45309;
+  --wg-cutoff-bg: rgba(245, 158, 11, 0.12);
+  --wg-cutoff-border: rgba(245, 158, 11, 0.35);
+
+  --wg-evan: #ef4444;
+  --wg-evan-fg: #b91c1c;
+  --wg-evan-bg: rgba(239, 68, 68, 0.12);
+  --wg-evan-border: rgba(239, 68, 68, 0.35);
+
+  --wg-sans: "Inter Display", "Inter", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --wg-serif: "Bodoni Moda", "Didot", "Bodoni 72", "Playfair Display", "Libre Caslon Display", "Times New Roman", "Liberation Serif", serif;
+  --wg-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  min-height: 100vh;
+  background: var(--wg-paper);
+  color: var(--wg-ink);
+  font-family: var(--wg-sans);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+.dark .wg-root,
+.wg-root[data-scheme="dark"] {
+  --wg-ink: #edf1e6;
+  --wg-ink2: #a5b09d;
+  --wg-paper: #0b110e;
+  --wg-card: #121a16;
+  --wg-mist: #131d2c;
+  --wg-line: rgba(237, 241, 230, 0.13);
+  --wg-accent: #3d6a12;
+  --wg-accent-fg: #c4dc52;
+  --wg-leaf2: #5f8a3a;
+  --wg-soft: #c4dc52;
+  --wg-forest: #060c08;
+
+  --wg-prop-fg: #34d399;
+  --wg-cutoff-fg: #fbbf24;
+  --wg-evan-fg: #f87171;
+}
+
+.wg-root :where(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--wg-accent-fg);
+  outline-offset: 3px;
+}
+
+.wg-card {
+  background: var(--wg-card);
+  border: 1px solid var(--wg-line);
+  border-radius: 24px;
+}
+
+.wg-pill {
+  border-radius: 999px;
+}
+
+.wg-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  background: var(--wg-ink);
+  color: var(--wg-paper);
+  padding: 0.55rem 1.15rem;
+  font-size: 0.875rem;
+  font-weight: 550;
+  transition: opacity 0.2s, transform 0.2s;
+}
+.wg-btn-primary:hover {
+  opacity: 0.9;
+}
+
+.wg-btn-soft {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  background: var(--wg-soft);
+  color: #10150d;
+  padding: 0.55rem 1.15rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: box-shadow 0.2s, transform 0.2s;
+}
+.wg-btn-soft:hover {
+  box-shadow: 0 10px 26px -10px var(--wg-soft);
+}
+
+.wg-btn-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--wg-line);
+  background: transparent;
+  color: var(--wg-ink);
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: border-color 0.2s, background 0.2s;
+}
+.wg-btn-outline:hover {
+  border-color: var(--wg-ink);
+}
+
+.wg-field {
+  width: 100%;
+  border: 1px solid var(--wg-line);
+  border-radius: 14px;
+  background: var(--wg-paper);
+  color: var(--wg-ink);
+  padding: 0.6rem 0.85rem;
+  font-family: var(--wg-mono);
+  font-size: 0.875rem;
+  transition: border-color 0.2s;
+}
+.wg-field:focus {
+  outline: 2px solid var(--wg-accent-fg);
+  outline-offset: 1px;
+  border-color: var(--wg-accent-fg);
+}
+
+.wg-kicker {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--wg-ink2);
+}
+
+.wg-display-serif {
+  font-family: var(--wg-serif);
+}
+
+@media print {
+  .wg-root {
+    background: #ffffff !important;
+    color: #10150d !important;
+    --wg-paper: #ffffff;
+    --wg-card: #ffffff;
+    --wg-ink: #10150d;
+    --wg-ink2: #3b4437;
+    --wg-line: rgba(16, 21, 13, 0.2);
+  }
+  .no-print {
+    display: none !important;
+  }
+  .wg-card {
+    border-radius: 12px !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+}

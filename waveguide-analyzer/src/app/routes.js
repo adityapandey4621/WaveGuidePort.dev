@@ -1,8 +1,9 @@
 export const routes = [
-  { path: "/", label: "Dashboard", shortLabel: "Overview" },
-  { path: "/modes", label: "Mode Explorer", shortLabel: "Modes" },
-  { path: "/cutoff", label: "Cutoff Analysis", shortLabel: "Cutoff" },
-  { path: "/propagation", label: "Propagation", shortLabel: "Propagation" },
-  { path: "/visualizations", label: "Visualizations", shortLabel: "3D Studio" },
-  { path: "/theory", label: "Theory", shortLabel: "Theory" }
+  { path: "/app", label: "Dashboard", shortLabel: "Dashboard" },
+  { path: "/app/modes", label: "Modes", shortLabel: "Modes" },
+  { path: "/app/cutoff", label: "Cutoff", shortLabel: "Cutoff" },
+  { path: "/app/propagation", label: "Propagation", shortLabel: "Propagation" },
+  { path: "/app/visualizations", label: "Visualizations", shortLabel: "Visuals" },
+  { path: "/app/report", label: "Report", shortLabel: "Report" },
+  { path: "/app/theory", label: "Theory", shortLabel: "Theory" }
 ];

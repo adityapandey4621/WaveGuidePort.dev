@@ -1,28 +1,59 @@
+@import "./tokens.css";
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  color: #e5edf6;
-  background: #0b0f14;
-  font-family: Inter, system-ui, sans-serif;
+  font-family: var(--wg-sans, Inter, system-ui, sans-serif);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   font-variant-numeric: tabular-nums;
 }
 
-* { box-sizing: border-box; }
-html { background: #0b0f14; }
-body { margin: 0; min-width: 320px; min-height: 100vh; }
-button, input, select { font: inherit; }
-
-.technical-scrollbar::-webkit-scrollbar { width: 8px; height: 8px; }
-.technical-scrollbar::-webkit-scrollbar-track { background: #0b0f14; }
-.technical-scrollbar::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 8px; }
-.panel { border: 1px solid #1e293b; background: #121821; border-radius: 10px; }
-.field {
-  width: 100%; border: 1px solid #1e293b; border-radius: 6px;
-  background: #0b0f14; color: #f8fafc; padding: 0.625rem 0.75rem;
+* {
+  box-sizing: border-box;
 }
-.field:focus { outline: 1px solid #38bdf8; border-color: #38bdf8; }
-.table-head { color: #94a3b8; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; }
+
+html {
+  background: #f4f6f0;
+  color: #10150d;
+}
+
+html.dark {
+  background: #0b110e;
+  color: #edf1e6;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+.technical-scrollbar::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.technical-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.technical-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--wg-line, rgba(16, 21, 13, 0.2));
+  border-radius: 999px;
+}
+
+.table-head {
+  color: var(--wg-ink2);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
