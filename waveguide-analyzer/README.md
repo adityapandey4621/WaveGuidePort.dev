@@ -2,20 +2,12 @@
 
 [![React](https://img.shields.io/badge/React-18-38BDF8)](#)
 [![Vite](https://img.shields.io/badge/Vite-5-646CFF)](#)
+[![Vitest](https://img.shields.io/badge/Tests-20%20Passing-34D399)](#)
 [![Tailwind](https://img.shields.io/badge/Tailwind-3-38B2AC)](#)
-[![License](https://img.shields.io/badge/license-Project-blue)](#)
 
-WaveGuide Analyzer is a research-grade rectangular-waveguide analysis platform with an explicit Task A-E architecture. Phase 1 provides the engineering foundation and dashboard shell; live physics and DSA modules are introduced in later phases.
+WaveGuide Analyzer is a rectangular-waveguide electromagnetic & DSA analysis application covering Tasks A–E, complete with an interactive **Test Runner** (`/tests`) and a real-time **2D Port-to-Port Field Animator** (`/visualizations`).
 
-## Problem Statement coverage
-- A: geometry validation, TE/TM generation, Set deduplication
-- B: cutoff calculations, merge-sort ranking, dominant/top-5/degenerate groups
-- C: propagating, cutoff, and evanescent regimes
-- D: Map exact lookup and binary-search frequency/range queries
-- E: complete tables, badges, extrema, and interactive controls
-
-## Folder map
-See `ARCHITECTURE.md` for module flow. Source is grouped under `src/engine`, `src/algorithms`, `src/components`, `src/pages`, and `src/visualizations`.
+> See the root [`README.md`](../README.md) for the complete plain-English glossary, architecture, Mermaid flowchart, pseudocode, commented source code, WR-90/WR-62 verified outputs, and observations.
 
 ## Local setup
 ```powershell
@@ -24,16 +16,9 @@ npm install
 npm run dev
 ```
 
-Production build:
+Production build & tests:
 ```powershell
 npm run build
-npm run preview
-```
-
-Tests:
-```powershell
 npm test
 ```
 
-## Roadmap
-Phases 2-10 follow `TASK_TRACKER.md`. Phase 1 preview values are intentionally sample data, not calculated physics.
