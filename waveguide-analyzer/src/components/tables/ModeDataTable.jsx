@@ -4,7 +4,7 @@ import ModeLabel from "../common/ModeLabel";
 import { formatFreqGHz, formatImpedance, formatQuantity } from "../../utils/formatters";
 
 export default function ModeDataTable({ modes = [], showImpedance = false, showRank = false, rankOffset = 0 }) {
-  if (!modes.length) {
+  if (!modes || !modes.length) {
     return (
       <div className="px-5 py-10 text-center text-sm text-[var(--wg-ink2)]">
         No modes match the current configuration or filter.
@@ -51,6 +51,11 @@ export default function ModeDataTable({ modes = [], showImpedance = false, showR
                   {mode.isDominant ? (
                     <span className="ml-2 rounded-full bg-[var(--wg-soft)] px-2 py-0.5 font-sans text-[10px] font-semibold text-[#10150d]">
                       Dominant
+                    </span>
+                  ) : null}
+                  {mode.isDegenerate ? (
+                    <span className="ml-1.5 rounded-full border border-[var(--wg-cutoff-border)] bg-[var(--wg-cutoff-bg)] px-2 py-0.5 font-sans text-[10px] font-semibold text-[var(--wg-cutoff-fg)]">
+                      DEG
                     </span>
                   ) : null}
                 </td>

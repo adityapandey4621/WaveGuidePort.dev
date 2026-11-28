@@ -79,7 +79,7 @@ export function formatComplex(value, digits = 2) {
 
 /**
  * Format numeric quantities (including null -> N/A, Infinity -> ∞, {re, im} -> reactive).
- * @param {number|null|undefined|{re:number,im:number}} value
+ * @param {number|string|null|undefined|{re:number,im:number}} value
  * @param {number} [digits=3]
  * @returns {string}
  */
@@ -87,6 +87,7 @@ export function formatQuantity(value, digits = 3) {
   if (value === null || value === undefined) return "N/A";
   if (value === Infinity) return "∞";
   if (value === -Infinity) return "-∞";
+  if (typeof value === "string") return value;
   if (typeof value === "object" && "re" in value && "im" in value) {
     return formatComplex(value, 2);
   }
@@ -99,10 +100,11 @@ export function formatQuantity(value, digits = 3) {
 
 /**
  * Format impedance with Ohms unit when applicable.
- * @param {number|null|undefined|{re:number,im:number}} value
+ * @param {number|string|null|undefined|{re:number,im:number}} value
  * @returns {string}
  */
 export function formatImpedance(value) {
+  if (typeof value === "string") return value;
   const formatted = formatQuantity(value, 2);
   if (formatted === "N/A") return "N/A";
   if (formatted === "∞") return "∞";

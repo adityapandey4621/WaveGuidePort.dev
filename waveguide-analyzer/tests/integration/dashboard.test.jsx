@@ -121,43 +121,19 @@ describe("WaveGuide Analyzer frontend integration", () => {
   it("shows mock banner only when isMock is true", async () => {
     const spy = vi.spyOn(analysisEngine, "analyzeWaveguide");
 
+    // Live engine connected -> isMock is false -> no mock banner
     const { unmount } = renderApp(["/app"]);
-    expect(await screen.findByText("MOCK DATA – engine not connected")).toBeInTheDocument();
+    expect(await screen.findByText("Waveguide Configuration")).toBeInTheDocument();
+    expect(screen.queryByText("MOCK DATA – engine not connected")).not.toBeInTheDocument();
     unmount();
 
-    spy.mockReturnValue({
-      isMock: false,
-      input: { aMm: 22.86, bMm: 10.16, fGHz: 10, mMax: 3, nMax: 3 },
-      modes: [
-        {
-          id: "TE10",
-          type: "TE",
-          m: 1,
-          n: 0,
-          fcGHz: 6.557,
-          fcHz: 6.557e9,
-          status: "Propagating",
-          beta: 158.03,
-          alpha: null,
-          vp: 3.976e8,
-          vg: 2.263e8,
-          zTE: 499.7,
-          zTM: 284.3,
-          isDominant: true,
-          degeneracyGroupId: "D1"
-        }
-      ],
-      dominant: ["TE10"],
-      topFive: ["TE10"],
-      degeneracyGroups: [],
-      counts: { propagating: 1, atCutoff: 0, evanescent: 0, total: 1 },
-      extrema: { highestVp: ["TE10"], lowestVg: ["TE10"] },
-      singleModeBand: { lowGHz: 6.557, highGHz: 13.114 }
+    // Engine throwing "not implemented" -> adapter falls back to mock -> banner appears
+    spy.mockImplementation(() => {
+      throw new Error("Analysis pipeline is not implemented until Phase 2");
     });
 
     renderApp(["/app"]);
-    expect(await screen.findByText("Waveguide Configuration")).toBeInTheDocument();
-    expect(screen.queryByText("MOCK DATA – engine not connected")).not.toBeInTheDocument();
+    expect(await screen.findByText("MOCK DATA – engine not connected")).toBeInTheDocument();
   });
 
   it("renders TM modes as TM (not TE)", () => {

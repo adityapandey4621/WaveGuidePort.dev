@@ -16,10 +16,7 @@ export default function ModeExplorer() {
   const [page, setPage] = useState(1);
   const [copied, setCopied] = useState(false);
 
-  // Tool 1: Exact label search
   const [exactQuery, setExactQuery] = useState("TE10");
-
-  // Tool 2: Cutoff below specified frequency (defaults to operating f)
   const [belowInput, setBelowInput] = useState(() => String(analysis?.input?.fGHz ?? 10));
   const [belowTouched, setBelowTouched] = useState(false);
 
@@ -29,7 +26,6 @@ export default function ModeExplorer() {
     }
   }, [analysis?.input?.fGHz, belowTouched]);
 
-  // Tool 3: Cutoff range [min, max]
   const [minInput, setMinInput] = useState("6.0");
   const [maxInput, setMaxInput] = useState("18.0");
 
@@ -121,7 +117,6 @@ export default function ModeExplorer() {
       <SampleDataBanner show={Boolean(analysis?.isMock)} />
 
       <div className="grid gap-5 xl:grid-cols-3">
-        {/* Exact search */}
         <section className="wg-card p-5">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold">Exact Mode Search</h2>
@@ -164,7 +159,6 @@ export default function ModeExplorer() {
           </div>
         </section>
 
-        {/* Below frequency binary search */}
         <section className="wg-card p-5">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold">Cutoff Below Frequency</h2>
@@ -210,7 +204,6 @@ export default function ModeExplorer() {
           </div>
         </section>
 
-        {/* Cutoff range binary search */}
         <section className="wg-card p-5">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold">Cutoff Range [min, max]</h2>
@@ -271,7 +264,6 @@ export default function ModeExplorer() {
         </section>
       </div>
 
-      {/* Full TE/TM mode list */}
       <section className="wg-card overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--wg-line)] px-5 py-4">
           <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter modes">

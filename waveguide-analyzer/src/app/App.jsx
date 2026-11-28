@@ -10,6 +10,7 @@ const ModeExplorer = React.lazy(() => import("../pages/ModeExplorer"));
 const CutoffAnalysis = React.lazy(() => import("../pages/CutoffAnalysis"));
 const PropagationAnalysis = React.lazy(() => import("../pages/PropagationAnalysis"));
 const Visualizations = React.lazy(() => import("../pages/Visualizations"));
+const TestRunner = React.lazy(() => import("../pages/TestRunner"));
 const Report = React.lazy(() => import("../pages/Report"));
 const Theory = React.lazy(() => import("../pages/Theory"));
 const NotFound = React.lazy(() => import("../pages/NotFound"));
@@ -39,6 +40,7 @@ export function AppRoutes() {
           <Route path="cutoff" element={<CutoffAnalysis />} />
           <Route path="propagation" element={<PropagationAnalysis />} />
           <Route path="visualizations" element={<Visualizations />} />
+          <Route path="tests" element={<TestRunner />} />
           <Route path="report" element={<Report />} />
           <Route path="theory" element={<Theory />} />
         </Route>
