@@ -1,6 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-  content: ["./index.html", "./src/**/*.{js,jsx}"],
+  content: ["./index.html", "./src/**/*.{js,jsx,ts,tsx}"],
   theme: {
     extend: {
       colors: {
@@ -13,7 +13,8 @@ export default {
         rose: "#EF4444"
       },
       fontFamily: {
-        sans: ["Inter", "system-ui", "sans-serif"],
+        sans: ["Inter Display", "Inter", "system-ui", "sans-serif"],
+        serif: ["Bodoni Moda", "Didot", "Bodoni 72", "Playfair Display", "Times New Roman", "serif"],
         mono: ["JetBrains Mono", "Consolas", "monospace"]
       }
     }

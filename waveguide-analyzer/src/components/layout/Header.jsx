@@ -24,14 +24,14 @@ export default function Header() {
       <header className="no-print sticky top-3 z-40 mx-auto w-full max-w-[1320px] px-3 sm:px-6">
         <div className="flex h-14 items-center justify-between gap-3 rounded-full border border-[var(--wg-line)] bg-[var(--wg-card)]/85 px-4 shadow-sm backdrop-blur-md">
           <div className="flex items-center gap-3">
-            <Link to="/" className="flex items-center gap-2 font-semibold tracking-tight text-[var(--wg-ink)]">
+            <Link to="/" className="flex items-center gap-2 tracking-tight text-[var(--wg-ink)]">
               <span
-                className="grid h-7 w-7 place-items-center rounded-full bg-[var(--wg-soft)] text-xs font-bold text-[#10150d]"
+                className="grid h-7 w-7 place-items-center rounded-full bg-[var(--wg-soft)] font-mono text-xs font-bold text-[#10150d]"
                 aria-hidden="true"
               >
                 WG
               </span>
-              <span>WaveGuide</span>
+              <span className="font-serif text-lg font-normal tracking-tight">WaveGuide</span>
             </Link>
             <span className="hidden rounded-full border border-[var(--wg-line)] px-3 py-1 font-mono text-xs text-[var(--wg-ink2)] sm:inline-flex">
               {rawInputs.a || "—"} × {rawInputs.b || "—"} mm · {rawInputs.f || "—"} GHz

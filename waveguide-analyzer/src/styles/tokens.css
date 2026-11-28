@@ -162,6 +162,23 @@
   font-family: var(--wg-serif);
 }
 
+.wg-root h1,
+.wg-root h2 {
+  font-family: var(--wg-serif);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+
+.wg-root h1 {
+  font-size: clamp(1.35rem, 2.2vw, 1.75rem);
+  line-height: 1.15;
+}
+
+.wg-root h2 {
+  font-size: 1.2rem;
+  line-height: 1.2;
+}
+
 @media print {
   .wg-root {
     background: #ffffff !important;
