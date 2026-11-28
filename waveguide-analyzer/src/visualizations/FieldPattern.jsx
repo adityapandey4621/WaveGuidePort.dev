@@ -1,11 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Pause, Play, RotateCcw, Eye, Compass } from "lucide-react";
+import { Pause, Play, RotateCcw, Eye, Compass, Zap } from "lucide-react";
 import StatusBadge from "../components/common/StatusBadge";
+import { PHYSICS_CONSTANTS } from "../engine/constants";
 
 /**
  * Evaluates normalized analytical waveguide field components at normalized coords u = x/a, v = y/b in [0, 1].
- * For TE_mn: Hz = cos(m*pi*u)*cos(n*pi*v), Ex ~ (n/b)*cos*sin, Ey ~ -(m/a)*sin*cos, Ez = 0.
- * For TM_mn: Ez = sin(m*pi*u)*sin(n*pi*v), Ex ~ -(m/a)*cos*sin, Ey ~ -(n/b)*sin*cos, Hz = 0.
  */
 function evaluateNormalizedField(type, m, n, aM, bM, u, v) {
   const kx = (m * Math.PI) / aM;
@@ -22,12 +21,11 @@ function evaluateNormalizedField(type, m, n, aM, bM, u, v) {
     const ey = -(kx / kc2) * sinX * cosY;
     const hx = (kx / kc2) * sinX * cosY;
     const hy = (ky / kc2) * cosX * sinY;
-    const scalar = ey !== 0 ? ey : ex; // Primary transverse component sign
+    const scalar = ey !== 0 ? ey : ex;
     const mag = Math.sqrt(ex * ex + ey * ey);
     return { ex, ey, hx, hy, scalar, mag };
   }
 
-  // TM mode
   const ex = -(kx / kc2) * cosX * sinY;
   const ey = -(ky / kc2) * sinX * cosY;
   const hx = (ky / kc2) * sinX * cosY;
@@ -37,9 +35,6 @@ function evaluateNormalizedField(type, m, n, aM, bM, u, v) {
   return { ex, ey, hx, hy, scalar: ez, mag };
 }
 
-/**
- * Maps a signed normalized value in [-1, 1] or magnitude in [0, 1] to RGB.
- */
 function mapFieldColor(value, colorMode) {
   if (colorMode === "magnitude") {
     const t = Math.min(1, Math.max(0, Math.abs(value)));
@@ -65,18 +60,18 @@ function mapFieldColor(value, colorMode) {
   ];
 }
 
-function drawArrow(ctx, x1, y1, dx, dy, color) {
+function drawArrow(ctx, x1, y1, dx, dy, color, width = 1.3) {
   const len = Math.sqrt(dx * dx + dy * dy);
   if (len < 1.5) return;
 
   const x2 = x1 + dx;
   const y2 = y1 + dy;
   const angle = Math.atan2(dy, dx);
-  const headLen = Math.min(5, len * 0.4);
+  const headLen = Math.min(5.5, len * 0.42);
 
   ctx.strokeStyle = color;
   ctx.fillStyle = color;
-  ctx.lineWidth = 1.25;
+  ctx.lineWidth = width;
 
   ctx.beginPath();
   ctx.moveTo(x1, y1);
@@ -91,6 +86,70 @@ function drawArrow(ctx, x1, y1, dx, dy, color) {
   ctx.fill();
 }
 
+function drawMetallicBar(ctx, x, y, w, h, vertical = false) {
+  const grad = vertical
+    ? ctx.createLinearGradient(x, y, x + w, y)
+    : ctx.createLinearGradient(x, y, x, y + h);
+  grad.addColorStop(0, "#475569");
+  grad.addColorStop(0.35, "#94a3b8");
+  grad.addColorStop(0.65, "#64748b");
+  grad.addColorStop(1, "#334155");
+  ctx.fillStyle = grad;
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = "#1e293b";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x, y, w, h);
+}
+
+function drawBolt(ctx, cx, cy, r = 3.2) {
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fillStyle = "#0f172a";
+  ctx.fill();
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
+function drawDimensionLine(ctx, x1, y1, x2, y2, label, color = "#94a3b8") {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = 1;
+
+  // Main line
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.stroke();
+
+  // Ticks / arrowheads
+  const angle = Math.atan2(y2 - y1, x2 - x1);
+  const tick = 4.5;
+  for (const [px, py, dir] of [[x1, y1, 1], [x2, y2, -1]]) {
+    const a = angle + (dir === 1 ? 0 : Math.PI);
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    ctx.lineTo(px + tick * Math.cos(a - Math.PI / 7), py + tick * Math.sin(a - Math.PI / 7));
+    ctx.moveTo(px, py);
+    ctx.lineTo(px + tick * Math.cos(a + Math.PI / 7), py + tick * Math.sin(a + Math.PI / 7));
+    ctx.stroke();
+  }
+
+  // Label pill
+  const mx = (x1 + x2) / 2;
+  const my = (y1 + y2) / 2;
+  ctx.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace";
+  const textW = ctx.measureText(label).width;
+  ctx.fillStyle = "#0b111a";
+  ctx.fillRect(mx - textW / 2 - 4, my - 7, textW + 8, 14);
+  ctx.fillStyle = color;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(label, mx, my);
+  ctx.restore();
+}
+
 export default function FieldPattern({ mode, inputs }) {
   const crossCanvasRef = useRef(null);
   const longCanvasRef = useRef(null);
@@ -101,16 +160,18 @@ export default function FieldPattern({ mode, inputs }) {
   const [colorMode, setColorMode] = useState("signed");
   const [showE, setShowE] = useState(true);
   const [showH, setShowH] = useState(false);
+  const [showPoynting, setShowPoynting] = useState(true);
 
   const aM = inputs?.aM || 0.02286;
   const bM = inputs?.bM || 0.01016;
+  const fHz = inputs?.fHz || 10e9;
   const aspect = aM / bM;
 
   const spatialCache = useMemo(() => {
     if (!mode) return null;
 
-    const gridW = 140;
-    const gridH = Math.max(48, Math.round(gridW / Math.max(1.1, Math.min(4, aspect))));
+    const gridW = 150;
+    const gridH = Math.max(52, Math.round(gridW / Math.max(1.1, Math.min(4, aspect))));
     const scalars = new Float32Array(gridW * gridH);
     const mags = new Float32Array(gridW * gridH);
 
@@ -158,8 +219,8 @@ export default function FieldPattern({ mode, inputs }) {
       vec.hy /= maxVec;
     });
 
-    const longW = 200;
-    const longH = 80;
+    const longW = 220;
+    const longH = 88;
     const xProfile = new Float32Array(longH);
     const vSlice = mode.n > 0 && mode.n % 2 === 0 ? 0.25 : 0.5;
     let maxProf = 1e-12;
@@ -176,6 +237,22 @@ export default function FieldPattern({ mode, inputs }) {
 
     return { gridW, gridH, scalars, mags, vectors, longW, longH, xProfile };
   }, [mode, aM, bM, aspect]);
+
+  const lambdaG = mode?.beta && mode.beta > 0 ? (2 * Math.PI) / mode.beta : null;
+  const lambda0 = PHYSICS_CONSTANTS.c / fHz;
+  const guideLengthM = lambdaG
+    ? Math.min(0.32, Math.max(2.5 * lambdaG, 2.2 * aM))
+    : mode?.alpha && mode.alpha > 0
+    ? Math.min(0.22, Math.max(3.5 / mode.alpha, 2.2 * aM))
+    : 3 * aM;
+
+  // Port 2 transmission in dB: 0 dB if lossless propagating, -8.686 * alpha * L if evanescent
+  const s21Db =
+    mode?.status === "Propagating"
+      ? 0.0
+      : mode?.status === "Evanescent" && mode.alpha
+      ? -8.6858896 * mode.alpha * guideLengthM
+      : -60.0;
 
   useEffect(() => {
     if (!mode || !spatialCache) return;
@@ -195,30 +272,55 @@ export default function FieldPattern({ mode, inputs }) {
     const longOffCtx = longOff.getContext("2d");
     const longImg = longOffCtx.createImageData(spatialCache.longW, spatialCache.longH);
 
-    const lambdaG = mode.beta && mode.beta > 0 ? (2 * Math.PI) / mode.beta : null;
-    const guideLengthM = lambdaG
-      ? Math.min(0.35, Math.max(2.5 * lambdaG, 2 * aM))
-      : mode.alpha && mode.alpha > 0
-      ? Math.min(0.25, Math.max(3.5 / mode.alpha, 2 * aM))
-      : 3 * aM;
-
     const renderFrame = (now) => {
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
 
       if (isPlaying) {
-        phaseRef.current = (phaseRef.current + dt * 3.2 * speed) % (Math.PI * 200);
+        phaseRef.current = (phaseRef.current + dt * 3.4 * speed) % (Math.PI * 200);
       }
 
       const omegaT = phaseRef.current;
       const timeOsc = Math.cos(omegaT);
 
+      // ================================================================
+      // 1. PORT APERTURE CROSS-SECTION (x-y plane with metallic flange)
+      // ================================================================
       const crossCanvas = crossCanvasRef.current;
       if (crossCanvas) {
         const ctx = crossCanvas.getContext("2d");
         const { width, height } = crossCanvas;
-        const { gridW, gridH, scalars, mags, vectors } = spatialCache;
+        ctx.clearRect(0, 0, width, height);
 
+        // Margins for engineering dimension callouts & metallic flange
+        const padLeft = 46;
+        const padRight = 22;
+        const padTop = 32;
+        const padBottom = 28;
+        const maxCavW = width - padLeft - padRight;
+        const maxCavH = height - padTop - padBottom;
+
+        // Fit true a:b aspect ratio inside available cavity area
+        let cavW = maxCavW;
+        let cavH = cavW / aspect;
+        if (cavH > maxCavH) {
+          cavH = maxCavH;
+          cavW = cavH * aspect;
+        }
+        const cavX = padLeft + (maxCavW - cavW) / 2;
+        const cavY = padTop + (maxCavH - cavH) / 2;
+
+        // Metallic flange bezel around aperture
+        const flangePad = 12;
+        drawMetallicBar(ctx, cavX - flangePad, cavY - flangePad, cavW + flangePad * 2, cavH + flangePad * 2);
+        // 4 corner flange bolts
+        drawBolt(ctx, cavX - flangePad + 6, cavY - flangePad + 6);
+        drawBolt(ctx, cavX + cavW + flangePad - 6, cavY - flangePad + 6);
+        drawBolt(ctx, cavX - flangePad + 6, cavY + cavH + flangePad - 6);
+        drawBolt(ctx, cavX + cavW + flangePad - 6, cavY + cavH + flangePad - 6);
+
+        // Field heatmap inside aperture
+        const { gridW, gridH, scalars, mags, vectors } = spatialCache;
         const data = crossImg.data;
         for (let idx = 0; idx < gridW * gridH; idx++) {
           const val = colorMode === "magnitude" ? mags[idx] * Math.abs(timeOsc) : scalars[idx] * timeOsc;
@@ -231,15 +333,20 @@ export default function FieldPattern({ mode, inputs }) {
         }
         crossOffCtx.putImageData(crossImg, 0, 0);
 
-        ctx.clearRect(0, 0, width, height);
         ctx.imageSmoothingEnabled = true;
-        ctx.drawImage(crossOff, 0, 0, width, height);
+        ctx.drawImage(crossOff, cavX, cavY, cavW, cavH);
 
+        // Inner conducting wall border
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(cavX, cavY, cavW, cavH);
+
+        // Vector overlays
         if (showE || showH) {
           for (const vec of vectors) {
-            const px = vec.u * width;
-            const py = vec.v * height;
-            const scale = Math.min(width, height) * 0.085;
+            const px = cavX + vec.u * cavW;
+            const py = cavY + vec.v * cavH;
+            const scale = Math.min(cavW, cavH) * 0.1;
 
             if (showE) {
               drawArrow(ctx, px, py, vec.ex * timeOsc * scale, -vec.ey * timeOsc * scale, "#67e8f9");
@@ -250,14 +357,45 @@ export default function FieldPattern({ mode, inputs }) {
             }
           }
         }
+
+        // Dimension callouts: a (top) and b (left)
+        drawDimensionLine(ctx, cavX, cavY - flangePad - 10, cavX + cavW, cavY - flangePad - 10, `a = ${(aM * 1000).toFixed(2)} mm`, "#38bdf8");
+        drawDimensionLine(ctx, cavX - flangePad - 14, cavY, cavX - flangePad - 14, cavY + cavH, `b=${(bM * 1000).toFixed(1)}`, "#94a3b8");
+
+        // Bottom caption inside flange
+        ctx.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillStyle = "#94a3b8";
+        ctx.textAlign = "center";
+        ctx.fillText(
+          `PORT APERTURE · ${mode.type}${mode.m}${mode.n} (${mode.type === "TE" ? "Ez = 0" : "Hz = 0"} · E_tan = 0 on walls)`,
+          cavX + cavW / 2,
+          cavY + cavH + flangePad + 11
+        );
       }
 
+      // ================================================================
+      // 2. PORT-TO-PORT LONGITUDINAL CUTAWAY (Port 1 -> Channel -> Port 2)
+      // ================================================================
       const longCanvas = longCanvasRef.current;
       if (longCanvas) {
         const ctx = longCanvas.getContext("2d");
         const { width, height } = longCanvas;
-        const { longW, longH, xProfile } = spatialCache;
+        ctx.clearRect(0, 0, width, height);
 
+        const portW = 24;
+        const wallH = 8;
+        const leftMargin = 48;
+        const rightMargin = 48;
+        const topMargin = 34;
+        const bottomMargin = 34;
+
+        const chX = leftMargin + portW;
+        const chW = width - leftMargin - rightMargin - portW * 2;
+        const chY = topMargin + wallH;
+        const chH = height - topMargin - bottomMargin - wallH * 2;
+
+        // Render EM wave inside cavity
+        const { longW, longH, xProfile } = spatialCache;
         const data = longImg.data;
         for (let j = 0; j < longH; j++) {
           const prof = xProfile[j];
@@ -284,21 +422,101 @@ export default function FieldPattern({ mode, inputs }) {
         }
         longOffCtx.putImageData(longImg, 0, 0);
 
-        ctx.clearRect(0, 0, width, height);
         ctx.imageSmoothingEnabled = true;
-        ctx.drawImage(longOff, 0, 0, width, height);
+        ctx.drawImage(longOff, chX, chY, chW, chH);
 
-        ctx.fillStyle = "rgba(11, 17, 26, 0.76)";
-        ctx.fillRect(8, 8, lambdaG ? 185 : 165, 22);
-        ctx.font = "11px ui-monospace, SFMono-Regular, Menlo, monospace";
-        ctx.fillStyle = mode.status === "Propagating" ? "#34d399" : mode.status === "Evanescent" ? "#fbbf24" : "#f43f5e";
-        const overlayText =
-          mode.status === "Propagating" && lambdaG
-            ? `→ Propagating (λg = ${(lambdaG * 1000).toFixed(1)} mm)`
-            : mode.status === "Evanescent"
-            ? `↘ Decay (α = ${mode.alpha?.toFixed(1)} Np/m)`
-            : "‖ Standing Cutoff (β = 0)";
-        ctx.fillText(overlayText, 14, 23);
+        // Top and Bottom metallic waveguide walls
+        drawMetallicBar(ctx, chX, topMargin, chW, wallH);
+        drawMetallicBar(ctx, chX, chY + chH, chW, wallH);
+
+        // Port 1 Flange (Left, z = 0)
+        drawMetallicBar(ctx, leftMargin, topMargin - 10, portW, chH + wallH * 2 + 20, true);
+        drawBolt(ctx, leftMargin + portW / 2, topMargin - 3, 2.8);
+        drawBolt(ctx, leftMargin + portW / 2, chY + chH + wallH + 3, 2.8);
+
+        // Port 2 Flange (Right, z = L)
+        const port2X = chX + chW;
+        drawMetallicBar(ctx, port2X, topMargin - 10, portW, chH + wallH * 2 + 20, true);
+        drawBolt(ctx, port2X + portW / 2, topMargin - 3, 2.8);
+        drawBolt(ctx, port2X + portW / 2, chY + chH + wallH + 3, 2.8);
+
+        // Port 1 Excitation Arrow & Label
+        drawArrow(ctx, 8, chY + chH / 2, leftMargin - 12, 0, "#22d3ee", 2);
+        ctx.font = "bold 10px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillStyle = "#22d3ee";
+        ctx.textAlign = "center";
+        ctx.fillText("PORT 1", leftMargin + portW / 2, topMargin - 18);
+        ctx.font = "9px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillText("TX IN", leftMargin + portW / 2, chY + chH + wallH + 20);
+
+        // Port 2 Output Arrow & Label
+        const port2OutColor = mode.status === "Propagating" ? "#34d399" : "#f59e0b";
+        drawArrow(ctx, port2X + portW + 4, chY + chH / 2, rightMargin - 12, 0, port2OutColor, mode.status === "Propagating" ? 2 : 1);
+        ctx.font = "bold 10px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillStyle = port2OutColor;
+        ctx.textAlign = "center";
+        ctx.fillText("PORT 2", port2X + portW / 2, topMargin - 18);
+        ctx.font = "9px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillText(`${s21Db.toFixed(1)} dB`, port2X + portW / 2, chY + chH + wallH + 20);
+
+        // Poynting Power Flow (S = E x H) animated chevrons inside channel
+        if (showPoynting) {
+          const centerY = chY + chH / 2;
+          if (mode.status === "Propagating") {
+            const vgRatio = mode.vg ? mode.vg / PHYSICS_CONSTANTS.c : 0.7;
+            const travelOffset = ((omegaT * vgRatio * 18) % 44);
+            for (let xPos = chX + 12 + travelOffset; xPos < chX + chW - 18; xPos += 44) {
+              drawArrow(ctx, xPos, centerY, 16, 0, "rgba(255, 255, 255, 0.85)", 1.6);
+            }
+          } else if (mode.status === "Evanescent") {
+            // Reactive reflection indicator at Port 1
+            const pulse = 0.4 + 0.5 * Math.abs(Math.sin(omegaT));
+            ctx.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace";
+            ctx.fillStyle = `rgba(251, 191, 36, ${pulse.toFixed(2)})`;
+            ctx.textAlign = "left";
+            ctx.fillText("⟲ Reactive / Reflected at Port 1", chX + 10, centerY + 3);
+          }
+        }
+
+        // Top bracket: Guide Wavelength (λg) if propagating, or Decay Length (1/α) if evanescent
+        if (mode.status === "Propagating" && lambdaG) {
+          const lambdaPx = Math.min(chW * 0.75, (lambdaG / guideLengthM) * chW);
+          drawDimensionLine(
+            ctx,
+            chX + 16,
+            topMargin - 14,
+            chX + 16 + lambdaPx,
+            topMargin - 14,
+            `λg = ${(lambdaG * 1000).toFixed(1)} mm`,
+            "#34d399"
+          );
+        } else if (mode.status === "Evanescent" && mode.alpha) {
+          const skinM = 1 / mode.alpha;
+          const skinPx = Math.min(chW * 0.75, Math.max(54, (skinM / guideLengthM) * chW));
+          drawDimensionLine(
+            ctx,
+            chX + 8,
+            topMargin - 14,
+            chX + 8 + skinPx,
+            topMargin - 14,
+            `δ = 1/α = ${(skinM * 1000).toFixed(1)} mm`,
+            "#fbbf24"
+          );
+        } else {
+          drawDimensionLine(ctx, chX + 16, topMargin - 14, chX + chW - 16, topMargin - 14, "Cutoff Boundary (λg → ∞)", "#f43f5e");
+        }
+
+        // Bottom dimension line: Physical Guide Length L between ports
+        drawDimensionLine(
+          ctx,
+          chX,
+          chY + chH + wallH + 20,
+          chX + chW,
+          chY + chH + wallH + 20,
+          `L = ${(guideLengthM * 1000).toFixed(1)} mm (Port 1 → Port 2)`,
+          "#94a3b8"
+        );
       }
 
       animId = requestAnimationFrame(renderFrame);
@@ -306,16 +524,15 @@ export default function FieldPattern({ mode, inputs }) {
 
     animId = requestAnimationFrame(renderFrame);
     return () => cancelAnimationFrame(animId);
-  }, [mode, spatialCache, isPlaying, speed, colorMode, showE, showH, aM]);
+  }, [mode, spatialCache, isPlaying, speed, colorMode, showE, showH, showPoynting, aM, bM, aspect, guideLengthM, lambdaG, s21Db]);
 
   if (!mode) {
     return <div className="grid h-64 place-items-center text-sm text-slate-500">Select or generate a valid mode to visualize.</div>;
   }
 
-  const lambdaG = mode.beta && mode.beta > 0 ? (2 * Math.PI) / mode.beta : null;
-
   return (
     <div className="space-y-4">
+      {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-hairline bg-slate-900/50 px-3 py-2.5">
         <div className="flex items-center gap-2">
           <button
@@ -373,63 +590,78 @@ export default function FieldPattern({ mode, inputs }) {
             <Compass size={13} />
             <span>H-Vectors</span>
           </button>
+          <button
+            onClick={() => setShowPoynting((v) => !v)}
+            className={`flex items-center gap-1 rounded border px-2 py-1 transition ${
+              showPoynting ? "border-emerald/40 bg-emerald/10 text-emerald" : "border-hairline text-slate-500"
+            }`}
+          >
+            <Zap size={13} />
+            <span>Power Flow (S)</span>
+          </button>
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      {/* Canvases */}
+      <div className="grid gap-4 xl:grid-cols-[1fr_1.45fr]">
+        {/* Port Aperture Cross-Section */}
         <div className="rounded-md border border-hairline bg-slate-950/60 p-3">
           <div className="mb-2 flex items-center justify-between text-xs">
             <span className="font-semibold text-slate-200">
-              Cross-Section (x–y plane) · {mode.type}<sub>{mode.m}{mode.n}</sub>
+              Port Aperture (x–y) · {mode.type}<sub>{mode.m}{mode.n}</sub>
             </span>
             <span className="font-mono text-slate-400">
-              {(aM * 1000).toFixed(2)} × {(bM * 1000).toFixed(2)} mm
+              {mode.type === "TE" ? "Ez = 0" : "Hz = 0"}
             </span>
           </div>
           <div className="flex items-center justify-center rounded border border-hairline/80 bg-[#0b111a] p-2">
             <canvas
               ref={crossCanvasRef}
-              width={360}
-              height={Math.max(130, Math.round(360 / Math.max(1.2, Math.min(3.5, aspect))))}
-              className="max-h-56 w-full rounded-sm object-contain"
+              width={400}
+              height={240}
+              className="w-full rounded-sm object-contain"
             />
           </div>
           <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500">
-            <span>0 ≤ x ≤ a (Broad wall)</span>
+            <span>Metallic Flange & Conducting Walls</span>
             <div className="flex items-center gap-3">
-              <span className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-full bg-cyan" /> +Phase</span>
-              <span className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-full bg-rose-500" /> −Phase</span>
+              <span className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-full bg-cyan" /> +E/H</span>
+              <span className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-full bg-rose-500" /> −E/H</span>
             </div>
           </div>
         </div>
 
+        {/* Port-to-Port Longitudinal Cutaway */}
         <div className="rounded-md border border-hairline bg-slate-950/60 p-3">
           <div className="mb-2 flex items-center justify-between text-xs">
-            <span className="font-semibold text-slate-200">Longitudinal Propagation (x–z axis)</span>
+            <span className="font-semibold text-slate-200">
+              Port-to-Port Cutaway (Port 1 → Port 2, z-axis)
+            </span>
             <StatusBadge status={mode.status} />
           </div>
           <div className="flex items-center justify-center rounded border border-hairline/80 bg-[#0b111a] p-2">
             <canvas
               ref={longCanvasRef}
-              width={400}
-              height={170}
-              className="max-h-56 w-full rounded-sm object-contain"
+              width={580}
+              height={240}
+              className="w-full rounded-sm object-contain"
             />
           </div>
           <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500">
-            <span>z = 0 (Source) → z = L</span>
+            <span>f = {(fHz / 1e9).toFixed(2)} GHz · λ₀ = {(lambda0 * 1000).toFixed(1)} mm</span>
             <span className="font-mono text-slate-400">
               {mode.status === "Propagating"
-                ? `β = ${mode.beta?.toFixed(2)} rad/m`
+                ? `β = ${mode.beta?.toFixed(2)} rad/m · S21 = 0.0 dB`
                 : mode.status === "Evanescent"
-                ? `α = ${mode.alpha?.toFixed(2)} Np/m`
+                ? `α = ${mode.alpha?.toFixed(2)} Np/m · S21 = ${s21Db.toFixed(1)} dB`
                 : "Cutoff (β = 0)"}
             </span>
           </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 rounded-md border border-hairline bg-slate-900/40 p-3 text-xs sm:grid-cols-5">
+      {/* Live Output Telemetry Strip */}
+      <div className="grid grid-cols-2 gap-2 rounded-md border border-hairline bg-slate-900/40 p-3 text-xs sm:grid-cols-6">
         <div>
           <div className="text-[11px] text-slate-500">Cutoff (fc)</div>
           <div className="font-mono text-slate-200">{mode.fcGHz.toFixed(3)} GHz</div>
@@ -444,7 +676,7 @@ export default function FieldPattern({ mode, inputs }) {
         </div>
         <div>
           <div className="text-[11px] text-slate-500">Group Vel (vg)</div>
-          <div className="font-mono text-slate-200">{mode.vg !== null ? `${mode.vg.toExponential(2)} m/s` : "N/A"}</div>
+          <div className="font-mono text-slate-200">{mode.vg !== null ? `${(mode.vg / PHYSICS_CONSTANTS.c).toFixed(3)}c` : "N/A"}</div>
         </div>
         <div>
           <div className="text-[11px] text-slate-500">Wave Impedance</div>
@@ -456,8 +688,15 @@ export default function FieldPattern({ mode, inputs }) {
               : mode.waveImpedance || "N/A"}
           </div>
         </div>
+        <div>
+          <div className="text-[11px] text-slate-500">Port 2 |S21|</div>
+          <div className={`font-mono ${mode.status === "Propagating" ? "text-emerald" : "text-amber"}`}>
+            {s21Db.toFixed(1)} dB
+          </div>
+        </div>
       </div>
     </div>
   );
 }
+
 
