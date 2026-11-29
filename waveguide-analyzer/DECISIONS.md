@@ -17,3 +17,6 @@ The application is fully client-side so analysis remains reproducible and deploy
 
 ## ADR-006: Explicit sample data
 Phase-1 dashboard values are preview data marked by a persistent banner. This prevents placeholder physics from being mistaken for implementation output.
+
+## ADR-007: Square waveguide support (a ≥ b > 0)
+`src/utils/validators.js` currently enforces strict `a > b > 0` and must be updated to `a >= b > 0` by the engine owner. Until that change lands in the engine/validator layer, `src/services/analysisAdapter.js` retains the `runSquareEnginePipeline` shim for `a === b` inputs.

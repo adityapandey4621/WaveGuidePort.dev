@@ -23,12 +23,45 @@ if (typeof window !== "undefined") {
       disconnect() {}
     };
   }
+  if (!globalThis.ResizeObserver) {
+    globalThis.ResizeObserver = window.ResizeObserver;
+  }
 
   if (!window.IntersectionObserver) {
     window.IntersectionObserver = class IntersectionObserver {
       observe() {}
       unobserve() {}
       disconnect() {}
+    };
+  }
+
+  if (typeof HTMLCanvasElement !== "undefined") {
+    HTMLCanvasElement.prototype.getContext = function getContext(contextId) {
+      if (contextId !== "2d") return null;
+      return {
+        canvas: this,
+        clearRect: () => {},
+        fillRect: () => {},
+        strokeRect: () => {},
+        beginPath: () => {},
+        closePath: () => {},
+        moveTo: () => {},
+        lineTo: () => {},
+        arc: () => {},
+        fill: () => {},
+        stroke: () => {},
+        save: () => {},
+        restore: () => {},
+        translate: () => {},
+        rotate: () => {},
+        scale: () => {},
+        drawImage: () => {},
+        fillText: () => {},
+        measureText: (txt) => ({ width: String(txt || "").length * 6 }),
+        createLinearGradient: () => ({ addColorStop: () => {} }),
+        createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
+        putImageData: () => {}
+      };
     };
   }
 }

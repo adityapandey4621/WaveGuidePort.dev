@@ -19,7 +19,7 @@ The application analyzes a homogeneous, lossless, air-filled rectangular metalli
 | E | Tables, cards, filters, status | React pages/components | Complete modes and propagation parameters remain legible and responsive |
 
 ## Inputs
-`a_mm > b_mm > 0`, `f_GHz > 0`, `mMax >= 0`, `nMax >= 0`, and `mMax+nMax >= 1`. Index bounds must be integers.
+`a_mm ≥ b_mm > 0`, `f_GHz > 0`, `mMax >= 0`, `nMax >= 0`, and `mMax+nMax >= 1`. Index bounds must be integers.
 
 ## Mode record
 The canonical record includes `id`, `type`, `m`, `n`, `fcHz`, `fcGHz`, `kc`, `status`, `beta`, `alpha`, `vp`, `vg`, `zTE`, `zTM`, `isDominant`, and `degeneracyGroupId`.

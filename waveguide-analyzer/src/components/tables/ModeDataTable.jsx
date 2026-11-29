@@ -3,7 +3,15 @@ import StatusBadge from "../common/StatusBadge";
 import ModeLabel from "../common/ModeLabel";
 import { formatFreqGHz, formatImpedance, formatQuantity } from "../../utils/formatters";
 
-export default function ModeDataTable({ modes = [], showImpedance = false, showRank = false, rankOffset = 0 }) {
+const ModeDataTable = React.memo(function ModeDataTable({
+  modes = [],
+  showImpedance = false,
+  showWavelengths = false,
+  showRank = false,
+  rankOffset = 0,
+  fcDigits = 3,
+  caption = "Waveguide modes analysis table"
+}) {
   if (!modes || !modes.length) {
     return (
       <div className="px-5 py-10 text-center text-sm text-[var(--wg-ink2)]">
@@ -15,29 +23,53 @@ export default function ModeDataTable({ modes = [], showImpedance = false, showR
   return (
     <div className="technical-scrollbar overflow-x-auto">
       <table className="w-full min-w-[780px] text-left text-sm">
+        <caption className="sr-only">{caption}</caption>
         <thead className="border-b border-[var(--wg-line)]">
           <tr>
-            {showRank ? <th className="table-head px-4 py-3">#</th> : null}
-            <th className="table-head px-4 py-3">Mode</th>
-            <th className="table-head px-4 py-3">Type</th>
-            <th className="table-head px-4 py-3">Cutoff (fc)</th>
-            <th className="table-head px-4 py-3">Status</th>
-            <th className="table-head px-4 py-3">β (rad/m)</th>
-            <th className="table-head px-4 py-3">α (Np/m)</th>
-            <th className="table-head px-4 py-3">vp (m/s)</th>
-            <th className="table-head px-4 py-3">vg (m/s)</th>
+            {showRank ? <th scope="col" className="table-head px-4 py-3">#</th> : null}
+            <th scope="col" className="table-head px-4 py-3">Mode</th>
+            <th scope="col" className="table-head px-4 py-3">Type</th>
+            <th scope="col" className="table-head px-4 py-3">Cutoff (fc)</th>
+            <th scope="col" className="table-head px-4 py-3">Status</th>
+            <th scope="col" className="table-head px-4 py-3">β (rad/m)</th>
+            <th scope="col" className="table-head px-4 py-3">α (Np/m)</th>
+            <th scope="col" className="table-head px-4 py-3">vp (m/s)</th>
+            <th scope="col" className="table-head px-4 py-3">vg (m/s)</th>
+            {showWavelengths ? (
+              <>
+                <th scope="col" className="table-head px-4 py-3">λc (mm)</th>
+                <th scope="col" className="table-head px-4 py-3">λg (mm)</th>
+              </>
+            ) : null}
             {showImpedance ? (
               <>
-                <th className="table-head px-4 py-3">Z_TE (Ω)</th>
-                <th className="table-head px-4 py-3">Z_TM (Ω)</th>
+                <th scope="col" className="table-head px-4 py-3">Z_TE (Ω)</th>
+                <th scope="col" className="table-head px-4 py-3">Z_TM (Ω)</th>
               </>
             ) : null}
           </tr>
         </thead>
         <tbody>
           {modes.map((mode, idx) => {
-            const fcText = mode.fcGHz !== undefined ? formatFreqGHz(mode.fcGHz) : mode.fc || "N/A";
+            const fcText = mode.fcGHz !== undefined ? formatFreqGHz(mode.fcGHz, fcDigits) : mode.fc || "N/A";
             const isTE = mode.type === "TE";
+            const lambdaCMm =
+              typeof mode.lambdaCMm === "number"
+                ? mode.lambdaCMm
+                : typeof mode.kc === "number" && mode.kc > 0
+                  ? ((2 * Math.PI) / mode.kc) * 1000
+                  : null;
+            const isEvanescent = mode.status === "Evanescent";
+            const lambdaGMm = isEvanescent
+              ? null
+              : typeof mode.lambdaGMm === "number"
+                ? mode.lambdaGMm
+                : mode.status === "Propagating" && typeof mode.beta === "number" && mode.beta > 0
+                  ? ((2 * Math.PI) / mode.beta) * 1000
+                  : mode.status === "At Cutoff" || mode.status === "Cutoff"
+                    ? Infinity
+                    : null;
+
             return (
               <tr
                 key={mode.id}
@@ -68,6 +100,14 @@ export default function ModeDataTable({ modes = [], showImpedance = false, showR
                 <td className="px-4 py-3 font-mono text-[var(--wg-ink2)]">{formatQuantity(mode.alpha, 2)}</td>
                 <td className="px-4 py-3 font-mono text-[var(--wg-ink2)]">{formatQuantity(mode.vp, 2)}</td>
                 <td className="px-4 py-3 font-mono text-[var(--wg-ink2)]">{formatQuantity(mode.vg, 2)}</td>
+                {showWavelengths ? (
+                  <>
+                    <td className="px-4 py-3 font-mono text-[var(--wg-ink2)]">{formatQuantity(lambdaCMm, 2)}</td>
+                    <td className="px-4 py-3 font-mono text-[var(--wg-ink2)]">
+                      {isEvanescent ? "N/A" : formatQuantity(lambdaGMm, 2)}
+                    </td>
+                  </>
+                ) : null}
                 {showImpedance ? (
                   <>
                     <td className={`px-4 py-3 font-mono ${isTE ? "font-semibold text-[var(--wg-ink)]" : "text-[var(--wg-ink2)]"}`}>
@@ -87,4 +127,6 @@ export default function ModeDataTable({ modes = [], showImpedance = false, showR
       </table>
     </div>
   );
-}
+});
+
+export default ModeDataTable;

@@ -1,47 +1,57 @@
 # Engineering Phase Tracker
 
-## Phase 1 — Complete
-- [x] Repository structure
-- [x] Engineering documentation
-- [x] Agent rule activation metadata
-- [x] Vite, React, Tailwind, chart, icon, and 3D dependencies
-- [x] Responsive dashboard shell
-- [x] Explicit Sample WR-90 preview disclosure
-- [x] Marked complete after successful build and focused test verification
-
-## Frontend Integration & UI Shell — Complete
-- [x] Integrated Overstory landing template (`src/landing/OverstoryStudioLanding.tsx`) with MIT license & `IMAGE_SWAP_TODO.md`
-- [x] Path-based SPA routing (`/`, `/app/*`, `*`) with `React.lazy` chunks & `vercel.json` rewrite
-- [x] Shared paper-and-ink design tokens (`src/styles/tokens.css`), light/dark persistence, and `AppLayout`
-- [x] `WaveguideProvider`, `analysisAdapter.js` boundary, and `mockAnalysis.js` fallback (`MOCK DATA – engine not connected`)
-- [x] All 7 `/app/*` pages + `NotFound`, 2D field canvas, lazy 3D preview, and print/CSV report views
-- [x] Vitest + Testing Library integration suite (`tests/integration/dashboard.test.jsx`)
+## Phase 1 — Setup & Design Foundation
+- [x] Repository structure and engineering documentation
+- [x] Agent rule activation metadata (`PHYSICS_AND_FORMULAS.md`, `.agents/rules/*`)
+- [x] Vite 5, React 18, Tailwind 3 (`darkMode: "class"`), Recharts, Lucide, and Three.js dependencies
+- [x] Overstory-themed nature/leaf landing page and responsive dashboard shell
+- [x] Self-hosted `@fontsource` fonts (`Bodoni Moda`, `Inter`, `JetBrains Mono`), `BrandMark`, `useDocumentTitle`, and footer `Self-tests` link
 
 ## Phase 2 — Pure Electromagnetic Engine
-- [x] Constants
-- [x] Mode generation
-- [x] Cutoff calculations
-- [x] Propagation regime calculations
-- [x] Analysis pipeline
+- [x] SI constants and reference geometry (`WR-90`, `WR-62`, `Square 40×40`)
+- [x] TE/TM mode generation (`src/engine/modeGenerator.js`)
+- [x] Cutoff frequency, wavenumber, and degeneracy grouping (`src/engine/cutoffCalculator.js`)
+- [x] Propagation regime, wavelengths, and wave impedance calculations (`src/engine/propagationCalculator.js`)
+- [x] End-to-end analysis pipeline (`src/engine/analysisEngine.js`)
 
-## Phase 3 — Custom DSA
-- [x] Merge sort
-- [x] Binary search
-- [x] Map lookup
-- [x] Frequency/range filters
-- [x] Set deduplication
+## Phase 3 — Custom DSA Modules
+- [x] Recursive Merge Sort (`O(N log N)` time, `O(N)` space, stable tie-breaking)
+- [x] Manual lower-bound and upper-bound Binary Search (`O(log N)`)
+- [x] Normalized `Map` lookup (`O(1)` avg)
+- [x] Frequency and cutoff-range filters (`O(log N + K)`)
+- [x] `Set` deduplication (`O(M·N)`)
 
-## Phase 4 — Vitest and Numerical Validation
-- [x] WR-90 fixtures
-- [x] WR-62 fixtures
-- [x] Boundary tests
-- [x] Degeneracy tests
-- [x] Property tests
+## Phase 4 — Numerical & Engine Validation
+- [x] WR-90, WR-62, and Square 40×40 fixtures
+- [x] Cutoff (`f == fc`) and evanescent (`f < fc`) boundary tests
+- [x] Degeneracy equivalence and merge sort stability tests
 
+## Phase 5 — Live Dashboard & Error Recovery
+- [x] Direct engine wiring via `analysisAdapter.js` and `WaveguideContext` (no mock/sample fallback)
+- [x] Inline validation, `aria-describedby` error linking, `Swap a and b`, and `Reset`
+- [x] `ErrorBoundary` recovery with **Retry** action and single-mode band hints
 
-## Phase 5 — Live Dashboard (connect engine to adapter)
-## Phase 6 — Mode and Cutoff Views (live engine data)
-## Phase 7 — Propagation and Interactive Filters (live engine data)
-## Phase 8 — 3D and 2D Visualizations (live field amplitudes)
-## Phase 9 — Integration and Accessibility
-## Phase 10 — Deployment and Final Documentation
+## Phase 6 — Mode Explorer & Cutoff Analysis
+- [x] Normalized exact search with specific missing-mode explanations
+- [x] Below-frequency and geometry-derived range binary search cards with `ModeDataTable` output
+- [x] Distinct degenerate-grouped cutoff spectrum bar chart, relative tolerance selector (`1e-9`, `1e-6`, `1e-3`), and 50-row pagination
+
+## Phase 7 — Propagation & Interactive Filters
+- [x] 100-point engine dispersion sweep (`0.5·fc` to `3·fc`, log velocity axis) and 5-mode `β(f)` comparison
+- [x] Propagating/Cutoff/Evanescent counts, tied `highestVp` / `lowestVg` extrema cards, `λc` / `λg` columns, and paginated table
+- [x] Independent `Propagation at Another Frequency` probe with strict `fc < f` lower-bound lookup
+
+## Phase 8 — Visualizations & Theory Reference
+- [x] Real-time 2D transverse & longitudinal port-to-port animator (`FieldPattern.jsx`) and lazy 3D WebGL envelope with fallback (`Waveguide3D.jsx`)
+- [x] Landing visuals swap (`CaseMock` analyzer previews, `ServiceArt` SVGs, `GrowingTree` pipeline stages, `OVS_PHOTO` removed)
+- [x] `Theory.jsx` cross-section diagram (`a, b, x, y`) and `TE10/TE20/TE11/TM11` canvas thumbnails
+
+## Phase 9 — Accessibility, Performance & Integration Quality
+- [x] `<caption class="sr-only">` & `scope="col"` on tables, `ModeLabel` `aria-label`, skip-to-content link, drawer focus trap & `Escape`, `prefers-reduced-motion`, ≥40px touch targets
+- [x] `React.memo` on heavy visualizations/tables, 50-row table pagination, and `/app` idle/hover chunk preloading
+- [x] Complete unit + integration + accessibility + `20×20` performance test coverage
+
+## Phase 10 — Report, Documentation & Vercel Release
+- [x] Complete Task E Output report, Flowchart SVG/PNG export, Algorithm, Complexity, Team persistence, Observations, and `docs/screenshots/README.md`
+- [x] Synchronized docs with PDF Task A–E Traceability Matrix
+- [x] Vercel SPA config (`vercel.json`), `"engines": {"node": ">=18"}`, and clean `npm install -> npm test -> npm run build -> npm run preview` verification

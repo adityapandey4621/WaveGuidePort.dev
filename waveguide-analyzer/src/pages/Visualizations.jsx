@@ -1,13 +1,13 @@
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import { useWaveguide } from "../context/WaveguideContext";
-import SampleDataBanner from "../components/common/SampleDataBanner";
+import ErrorBoundary from "../components/common/ErrorBoundary";
 import ModeLabel from "../components/common/ModeLabel";
 import FieldPattern from "../visualizations/FieldPattern";
 
 const LazyWaveguide3D = React.lazy(() => import("../visualizations/Waveguide3D"));
 
 export default function Visualizations() {
-  const { analysis } = useWaveguide();
+  const { analysis, analysisError, retryAnalysis } = useWaveguide();
   const [selectedId, setSelectedId] = useState("");
   const [show3D, setShow3D] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -33,6 +33,10 @@ export default function Visualizations() {
     return analysis.modes.filter((m) => set.has(m.id));
   }, [analysis]);
 
+  if (analysisError) {
+    return <ErrorBoundary error={analysisError} onRetry={retryAnalysis} />;
+  }
+
   if (!analysis) {
     return (
       <section className="wg-card p-6 text-sm text-[var(--wg-ink2)]">
@@ -43,7 +47,6 @@ export default function Visualizations() {
 
   return (
     <div className="space-y-5">
-      <SampleDataBanner show={Boolean(analysis.isMock)} />
 
       <section className="wg-card p-5 md:p-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-4 border-b border-[var(--wg-line)] pb-4">
@@ -134,6 +137,7 @@ export default function Visualizations() {
               aMm={analysis.input.aMm}
               bMm={analysis.input.bMm}
               modeId={selectedMode?.id}
+              mode={selectedMode}
               reducedMotion={reducedMotion}
             />
           </Suspense>

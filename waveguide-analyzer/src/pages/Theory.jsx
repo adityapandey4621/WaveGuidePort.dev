@@ -1,4 +1,6 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
+import AssumptionsCard from "../components/common/AssumptionsCard";
+import { evaluateNormalizedField } from "../visualizations/FieldPattern";
 
 const FORMULAS = [
   {
@@ -42,6 +44,85 @@ const COMPLEXITIES = [
   { name: "Linear Count & Extrema", badge: "O(N)" }
 ];
 
+const THUMB_MODES = [
+  { id: "TE10", type: "TE", m: 1, n: 0, note: "Dominant · 1 half-wave along a" },
+  { id: "TE20", type: "TE", m: 2, n: 0, note: "2 half-waves along a" },
+  { id: "TE11", type: "TE", m: 1, n: 1, note: "1×1 hybrid transverse pattern" },
+  { id: "TM11", type: "TM", m: 1, n: 1, note: "Axial Ez peak at center" }
+];
+
+function ModeThumbnail({ type, m, n, id, note }) {
+  const canvasRef = useRef(null);
+
+  useEffect(() => {
+    const cv = canvasRef.current;
+    if (!cv) return;
+    let ctx = null;
+    try {
+      ctx = cv.getContext("2d");
+    } catch {
+      ctx = null;
+    }
+    if (!ctx) return;
+
+    const w = cv.width;
+    const h = cv.height;
+    const aM = 0.02286;
+    const bM = 0.01016;
+    const scalars = new Float32Array(w * h);
+    let maxVal = 1e-12;
+    for (let j = 0; j < h; j += 1) {
+      const v = 1 - (j + 0.5) / h;
+      for (let i = 0; i < w; i += 1) {
+        const u = (i + 0.5) / w;
+        const f = evaluateNormalizedField(type, m, n, aM, bM, u, v);
+        scalars[j * w + i] = f.scalar;
+        if (Math.abs(f.scalar) > maxVal) maxVal = Math.abs(f.scalar);
+      }
+    }
+
+    const img = ctx.createImageData(w, h);
+    for (let idx = 0; idx < w * h; idx += 1) {
+      const val = Math.max(-1, Math.min(1, scalars[idx] / maxVal));
+      const mag = Math.abs(val);
+      const p = idx * 4;
+      if (val >= 0) {
+        img.data[p] = Math.round(14 + mag * 182);
+        img.data[p + 1] = Math.round(26 + mag * 194);
+        img.data[p + 2] = Math.round(16 + mag * 66);
+      } else {
+        img.data[p] = Math.round(14 + mag * 220);
+        img.data[p + 1] = Math.round(26 + mag * 50);
+        img.data[p + 2] = Math.round(16 + mag * 56);
+      }
+      img.data[p + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+  }, [type, m, n]);
+
+  return (
+    <div className="rounded-2xl border border-[var(--wg-line)] bg-[var(--wg-paper)] p-3">
+      <div className="mb-2 flex items-baseline justify-between gap-2">
+        <span className="font-mono text-xs font-semibold text-[var(--wg-accent-fg)]">
+          {type}
+          <sub>
+            {m}
+            {n}
+          </sub>
+        </span>
+        <span className="text-[11px] text-[var(--wg-ink2)]">{note}</span>
+      </div>
+      <canvas
+        ref={canvasRef}
+        width={136}
+        height={64}
+        className="w-full rounded-xl border border-[var(--wg-line)] bg-[#0e1a10]"
+        aria-label={`${id} cross-section field thumbnail`}
+      />
+    </div>
+  );
+}
+
 export default function Theory() {
   return (
     <div className="space-y-5">
@@ -57,6 +138,77 @@ export default function Theory() {
           <code>Ez ∝ sin(mπx/a)sin(nπy/b)</code> vanishes otherwise.
         </p>
       </section>
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <section className="wg-card p-6">
+          <h2 className="text-base font-semibold">Waveguide Cross-Section (a, b, x, y)</h2>
+          <p className="mt-1 text-xs text-[var(--wg-ink2)]">
+            Conducting PEC walls enclose 0 ≤ x ≤ a and 0 ≤ y ≤ b; waves propagate along +z out of the page.
+          </p>
+          <div className="mt-4 flex justify-center rounded-2xl border border-[var(--wg-line)] bg-[var(--wg-paper)] p-4">
+            <svg
+              viewBox="0 0 340 190"
+              className="w-full max-w-[340px]"
+              role="img"
+              aria-label="Rectangular waveguide cross-section diagram showing broad wall a along x, narrow wall b along y, and conducting walls"
+            >
+              <defs>
+                <marker id="wg-dim" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#3d6a12" />
+                </marker>
+              </defs>
+              {/* Coordinate axes */}
+              <path d="M58 142 H310" stroke="#3d6a12" strokeWidth="1.6" markerEnd="url(#wg-dim)" />
+              <path d="M58 142 V18" stroke="#3d6a12" strokeWidth="1.6" markerEnd="url(#wg-dim)" />
+              <text x="316" y="146" fontSize="12" fontFamily="JetBrains Mono, monospace" fill="#3d6a12">x</text>
+              <text x="53" y="14" fontSize="12" fontFamily="JetBrains Mono, monospace" fill="#3d6a12">y</text>
+
+              {/* Conducting guide walls */}
+              <rect x="58" y="42" width="210" height="100" fill="#c4dc52" fillOpacity="0.22" stroke="#10150d" strokeWidth="3.5" />
+              <text x="163" y="96" textAnchor="middle" fontSize="12" fontFamily="Inter, sans-serif" fill="#4b5546">
+                Air-filled interior (ε₀, μ₀)
+              </text>
+
+              {/* Broad wall a dimension */}
+              <path d="M58 164 H268" stroke="#10150d" strokeWidth="1.4" markerStart="url(#wg-dim)" markerEnd="url(#wg-dim)" />
+              <text x="163" y="180" textAnchor="middle" fontSize="12" fontFamily="JetBrains Mono, monospace" fill="#10150d">
+                Broad wall a (x ∈ [0, a])
+              </text>
+
+              {/* Narrow wall b dimension */}
+              <path d="M34 42 V142" stroke="#10150d" strokeWidth="1.4" markerStart="url(#wg-dim)" markerEnd="url(#wg-dim)" />
+              <text
+                x="20"
+                y="92"
+                textAnchor="middle"
+                transform="rotate(-90 20 92)"
+                fontSize="12"
+                fontFamily="JetBrains Mono, monospace"
+                fill="#10150d"
+              >
+                b (y ∈ [0, b])
+              </text>
+
+              <circle cx="58" cy="142" r="3.5" fill="#3d6a12" />
+              <text x="42" y="156" fontSize="11" fontFamily="JetBrains Mono, monospace" fill="#4b5546">
+                (0,0)
+              </text>
+            </svg>
+          </div>
+        </section>
+
+        <section className="wg-card p-6">
+          <h2 className="text-base font-semibold">Transverse Field Thumbnails (TE10, TE20, TE11, TM11)</h2>
+          <p className="mt-1 text-xs text-[var(--wg-ink2)]">
+            Evaluated analytically via FieldPattern boundary functions on WR-90 (22.86 × 10.16 mm).
+          </p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            {THUMB_MODES.map((m) => (
+              <ModeThumbnail key={m.id} {...m} />
+            ))}
+          </div>
+        </section>
+      </div>
 
       <div className="grid gap-5 lg:grid-cols-2">
         <section className="wg-card p-6">
@@ -89,6 +241,8 @@ export default function Theory() {
           </div>
         </section>
       </div>
+
+      <AssumptionsCard />
     </div>
   );
 }

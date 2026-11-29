@@ -1,30 +1,29 @@
 # DSA Implementation Specification
 
-## Mode record
+## Mode Record
 
 | Field | Meaning |
 |---|---|
-| `id` | Canonical label, such as `TE10` |
+| `id` | Canonical label, such as `TE10` or `TM11` |
 | `type` | `TE` or `TM` |
-| `m,n` | Integer mode indices |
-| `fcHz,fcGHz,kc` | Cutoff and transverse wavenumber values |
-| `status,beta,alpha,vp,vg,zTE,zTM` | Propagation state and parameters |
-| `isDominant` | True for the unique lowest nonzero cutoff mode |
-| `degeneracyGroupId` | Numerical-cutoff equivalence group |
+| `m, n` | Non-negative integer mode indices (`(0,0)` excluded for TE; `m, n ≥ 1` for TM) |
+| `fcHz, fcGHz, kc` | Cutoff frequency (Hz / GHz) and transverse wavenumber (rad/m) |
+| `status, beta, alpha, vp, vg, zTE, zTM` | Propagation regime (`Propagating`, `At Cutoff`, `Evanescent`) and physical parameters |
+| `isDominant` | True for the mode(s) tied at the lowest nonzero cutoff frequency (e.g. `TE10` on WR-90; `TE10` and `TE01` on square `40×40` guides) |
+| `isDegenerate, degeneracyGroupId` | Relative numerical-cutoff equivalence group identifier |
 
-## Duplicate prevention
-Mode generation uses a `Set` keyed by `TE:${m}:${n}` or `TM:${m}:${n}`. Insert-before-append prevents duplicate records.
+## Duplicate Prevention (`src/algorithms/duplicatePrevention.js`)
+Mode generation uses a `Set` keyed by `TE:${m}:${n}` or `TM:${m}:${n}` in `O(1)` expected time (`O(M·N)` overall), verified in `tests/engine/modeGenerator.test.js`.
 
-## Merge Sort
-Sorting is implemented recursively. Each merge pass copies values into left/right runs and uses explicit comparison in cutoff, `m`, `n`, and type order. Time is `O(N log N)`, auxiliary space is `O(N)`. Native `Array.sort()` is prohibited for mode ranking.
+## Merge Sort (`src/algorithms/mergeSort.js`)
+Sorting is implemented recursively without calling `Array.prototype.sort()`. Each merge step splits into left/right subarrays and compares by `(fcHz, m, n, type)` with `O(N log N)` worst-case time, `O(N)` auxiliary space, and stability on ties (`T(N) = 2T(N/2) + O(N)`), verified in `tests/algorithms/mergeSort.test.js`.
 
-## Binary Search
-`findModesBelowFrequency(sortedModes, fHz)` is strict: `fcHz < fHz`. It uses a manual upper-bound search. Complexity is `O(log N)`.
+## Binary Search (`src/algorithms/binarySearch.js`, `src/algorithms/frequencyFilter.js`)
+- `findModesBelowFrequency(sortedModes, fHz)` enforces strict `fcHz < fHz` via manual `lowerBound` binary search in `O(log N)` + slice, powering `ModeExplorer` and `PropagationAnalysis` frequency probes.
+- `findModesInCutoffRange(sortedModes, minHz, maxHz)` runs manual `lowerBound` and `upperBound` searches in `O(log N + K)` time, verified in `tests/algorithms/binarySearchAndFilters.test.js`.
 
-`findModesInCutoffRange(sortedModes, minHz, maxHz)` uses manual lower-bound and upper-bound searches and copies `[first,last)` to a result. Complexity is `O(log N + K)`.
+## Map Lookup (`src/algorithms/modeSearch.js`, `src/services/analysisAdapter.js`)
+User input queries (including Unicode subscripts like `TE₁₀`, underscores, spaces, and commas like `TM 1,1`) are normalized (`normalizeModeLabel` / `normalizeLabel`) and resolved against a `Map` in `O(1)` average time; missing modes produce specific explanations (e.g. `TM10` boundary vs index overflow) in `explainMissingMode`.
 
-## Map lookup
-Labels are normalized by removing whitespace and uppercasing. A `Map` maps canonical labels to mode records. Average lookup and insertion are `O(1)`.
-
-## Linear extrema
-The propagating count and highest `vp`/lowest `vg` queries each traverse the mode array once, giving `O(N)` time and `O(K)` auxiliary space for tied extrema.
+## Linear Extrema & Traceability
+Propagating counts and all tied highest-`vp` / lowest-`vg` extrema traverse the array once in `O(N)` time. UI consumption in `CutoffAnalysis`, `ModeExplorer`, `PropagationAnalysis`, and `Report` is covered by `tests/integration/analysisPages.test.jsx` and `tests/integration/reportPage.test.jsx`.

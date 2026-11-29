@@ -1,33 +1,32 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Check, Copy, Search } from "lucide-react";
 import { useWaveguide } from "../context/WaveguideContext";
-import { modesBelow, modesInRange, searchMode } from "../services/analysisAdapter";
-import SampleDataBanner from "../components/common/SampleDataBanner";
+import { explainMissingMode, modesBelow, modesInRange, searchMode } from "../services/analysisAdapter";
+import ErrorBoundary from "../components/common/ErrorBoundary";
 import ModeDataTable from "../components/tables/ModeDataTable";
 import ModeLabel from "../components/common/ModeLabel";
 import StatusBadge from "../components/common/StatusBadge";
 import { formatFreqGHz } from "../utils/formatters";
 
 const PAGE_SIZE = 50;
+const QUERY_PREVIEW_LIMIT = 10;
 
 export default function ModeExplorer() {
-  const { analysis } = useWaveguide();
+  const { analysis, analysisError, retryAnalysis, searchQueries, updateSearchQuery } = useWaveguide();
   const [filter, setFilter] = useState("ALL");
   const [page, setPage] = useState(1);
-  const [copied, setCopied] = useState(false);
+  const [copiedKey, setCopiedKey] = useState("");
+  const [showAllBelow, setShowAllBelow] = useState(false);
+  const [showAllRange, setShowAllRange] = useState(false);
 
-  const [exactQuery, setExactQuery] = useState("TE10");
-  const [belowInput, setBelowInput] = useState(() => String(analysis?.input?.fGHz ?? 10));
-  const [belowTouched, setBelowTouched] = useState(false);
+  const exactQuery = searchQueries.exact;
+  const belowInput = searchQueries.below;
+  const minInput = searchQueries.rangeMin;
+  const maxInput = searchQueries.rangeMax;
 
   useEffect(() => {
-    if (!belowTouched && analysis?.input?.fGHz !== undefined) {
-      setBelowInput(String(analysis.input.fGHz));
-    }
-  }, [analysis?.input?.fGHz, belowTouched]);
-
-  const [minInput, setMinInput] = useState("6.0");
-  const [maxInput, setMaxInput] = useState("18.0");
+    setShowAllRange(false);
+  }, [analysis]);
 
   const filterCounts = useMemo(() => {
     const modes = analysis?.modes || [];
@@ -73,6 +72,11 @@ export default function ModeExplorer() {
     return searchMode(analysis, exactTrimmed);
   }, [analysis, exactTrimmed]);
 
+  const exactMissingReason = useMemo(() => {
+    if (!exactTrimmed || exactMatch) return "";
+    return explainMissingMode(exactTrimmed, analysis);
+  }, [exactTrimmed, exactMatch, analysis]);
+
   const belowNum = Number(belowInput);
   const belowValid = belowInput.trim() !== "" && Number.isFinite(belowNum) && belowNum > 0;
   const belowResults = useMemo(() => {
@@ -90,11 +94,11 @@ export default function ModeExplorer() {
     return modesInRange(analysis, minNum, maxNum);
   }, [analysis, rangeNumbersValid, rangeOrderError, minNum, maxNum]);
 
-  const copyModeList = () => {
-    const lines = filteredModes.map((m) => `${m.id}\t${m.type}\t${m.fcGHz.toFixed(3)} GHz\t${m.status}`).join("\n");
+  const copyModes = (key, list) => {
+    const lines = list.map((m) => `${m.id}\t${m.type}\t${m.fcGHz.toFixed(3)} GHz\t${m.status}`).join("\n");
     const done = () => {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
+      setCopiedKey(key);
+      window.setTimeout(() => setCopiedKey(""), 1800);
     };
     if (navigator.clipboard?.writeText) {
       navigator.clipboard.writeText(lines).then(done, done);
@@ -102,6 +106,19 @@ export default function ModeExplorer() {
       done();
     }
   };
+
+  if (analysisError) {
+    return <ErrorBoundary error={analysisError} onRetry={retryAnalysis} />;
+  }
+
+  const totalN = analysis?.modes?.length || 0;
+  const approxSteps = totalN > 0 ? Math.max(1, Math.ceil(Math.log2(totalN))) : 0;
+
+  const belowPreview = showAllBelow ? belowResults : belowResults.slice(0, QUERY_PREVIEW_LIMIT);
+  const belowMoreCount = Math.max(0, belowResults.length - QUERY_PREVIEW_LIMIT);
+
+  const rangePreview = showAllRange ? rangeResults : rangeResults.slice(0, QUERY_PREVIEW_LIMIT);
+  const rangeMoreCount = Math.max(0, rangeResults.length - QUERY_PREVIEW_LIMIT);
 
   const chips = [
     ["ALL", "All"],
@@ -114,8 +131,6 @@ export default function ModeExplorer() {
 
   return (
     <div className="space-y-5">
-      <SampleDataBanner show={Boolean(analysis?.isMock)} />
-
       <div className="grid gap-5 xl:grid-cols-3">
         <section className="wg-card p-5">
           <div className="flex items-center justify-between gap-2">
@@ -125,15 +140,15 @@ export default function ModeExplorer() {
             </span>
           </div>
           <label className="mt-3 block text-xs text-[var(--wg-ink2)]">
-            Mode label (e.g. te 10, TM_11)
+            Mode label (e.g. te 10, TE_10, TE₁₀, TM 1,1)
             <div className="relative mt-1.5">
               <input
                 type="text"
                 className="wg-field pr-9"
                 aria-label="Exact mode search"
-                placeholder="te 10 or TM_11"
+                placeholder="te 10, TE₁₀, or TM 1,1"
                 value={exactQuery}
-                onChange={(e) => setExactQuery(e.target.value)}
+                onChange={(e) => updateSearchQuery("exact", e.target.value)}
               />
               <Search size={15} className="pointer-events-none absolute right-3 top-3 text-[var(--wg-ink2)]" />
             </div>
@@ -152,8 +167,11 @@ export default function ModeExplorer() {
                 </p>
               </div>
             ) : (
-              <p role="status" className="rounded-2xl border border-[var(--wg-evan-border)] bg-[var(--wg-evan-bg)] p-3 text-[var(--wg-evan-fg)]">
-                Mode not found for &ldquo;{exactTrimmed}&rdquo;.
+              <p
+                role="status"
+                className="rounded-2xl border border-[var(--wg-evan-border)] bg-[var(--wg-evan-bg)] p-3 text-[var(--wg-evan-fg)]"
+              >
+                {exactMissingReason}
               </p>
             )}
           </div>
@@ -174,32 +192,28 @@ export default function ModeExplorer() {
               className="wg-field mt-1.5"
               aria-label="Below frequency threshold GHz"
               value={belowInput}
-              onChange={(e) => {
-                setBelowTouched(true);
-                setBelowInput(e.target.value);
-              }}
+              onChange={(e) => updateSearchQuery("below", e.target.value)}
             />
           </label>
-          <div aria-live="polite" className="mt-3 text-xs">
+          <div aria-live="polite" className="mt-3 space-y-2 text-xs">
             {!belowValid ? (
               <p className="text-[var(--wg-evan-fg)]">Enter a positive frequency in GHz.</p>
             ) : (
-              <>
-                <div className="font-mono text-[var(--wg-ink2)]">
-                  Matches: <strong className="text-[var(--wg-ink)]">{belowResults.length}</strong> mode(s)
-                </div>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {belowResults.length ? (
-                    belowResults.slice(0, 12).map((m) => (
-                      <span key={m.id} className="wg-pill border border-[var(--wg-line)] px-2.5 py-0.5 font-mono">
-                        {m.id} ({m.fcGHz.toFixed(2)})
-                      </span>
-                    ))
-                  ) : (
-                    <span className="text-[var(--wg-ink2)]">No modes with fc below {belowNum} GHz.</span>
-                  )}
-                </div>
-              </>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-mono text-[var(--wg-ink2)]">
+                  Matches: <strong className="text-[var(--wg-ink)]">{belowResults.length}</strong> · binary search ≈
+                  log₂(N) steps ({approxSteps} for N={totalN})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => copyModes("below", belowResults)}
+                  disabled={!belowResults.length}
+                  className="wg-btn-outline px-2.5 py-1 text-[11px] disabled:opacity-40"
+                >
+                  {copiedKey === "below" ? <Check size={12} /> : <Copy size={12} />}
+                  Copy list
+                </button>
+              </div>
             )}
           </div>
         </section>
@@ -220,7 +234,7 @@ export default function ModeExplorer() {
                 className="wg-field mt-1.5"
                 aria-label="Cutoff range min GHz"
                 value={minInput}
-                onChange={(e) => setMinInput(e.target.value)}
+                onChange={(e) => updateSearchQuery("rangeMin", e.target.value)}
               />
             </label>
             <label className="block text-xs text-[var(--wg-ink2)]">
@@ -231,7 +245,7 @@ export default function ModeExplorer() {
                 className="wg-field mt-1.5"
                 aria-label="Cutoff range max GHz"
                 value={maxInput}
-                onChange={(e) => setMaxInput(e.target.value)}
+                onChange={(e) => updateSearchQuery("rangeMax", e.target.value)}
               />
             </label>
           </div>
@@ -239,30 +253,84 @@ export default function ModeExplorer() {
             {!rangeNumbersValid ? (
               <p className="text-[var(--wg-evan-fg)]">Enter numeric min and max GHz bounds.</p>
             ) : rangeOrderError ? (
-              <p role="alert" className="rounded-2xl border border-[var(--wg-evan-border)] bg-[var(--wg-evan-bg)] p-2.5 text-[var(--wg-evan-fg)]">
+              <p
+                role="alert"
+                className="rounded-2xl border border-[var(--wg-evan-border)] bg-[var(--wg-evan-bg)] p-2.5 text-[var(--wg-evan-fg)]"
+              >
                 {rangeOrderError}
               </p>
             ) : (
-              <>
-                <div className="font-mono text-[var(--wg-ink2)]">
-                  Matches: <strong className="text-[var(--wg-ink)]">{rangeResults.length}</strong> mode(s)
-                </div>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {rangeResults.length ? (
-                    rangeResults.slice(0, 12).map((m) => (
-                      <span key={m.id} className="wg-pill border border-[var(--wg-line)] px-2.5 py-0.5 font-mono">
-                        {m.id} ({m.fcGHz.toFixed(2)})
-                      </span>
-                    ))
-                  ) : (
-                    <span className="text-[var(--wg-ink2)]">No modes in [{minNum}, {maxNum}] GHz.</span>
-                  )}
-                </div>
-              </>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-mono text-[var(--wg-ink2)]">
+                  Matches: <strong className="text-[var(--wg-ink)]">{rangeResults.length}</strong> · binary search ≈
+                  log₂(N) steps ({approxSteps} for N={totalN})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => copyModes("range", rangeResults)}
+                  disabled={!rangeResults.length}
+                  className="wg-btn-outline px-2.5 py-1 text-[11px] disabled:opacity-40"
+                >
+                  {copiedKey === "range" ? <Check size={12} /> : <Copy size={12} />}
+                  Copy list
+                </button>
+              </div>
             )}
           </div>
         </section>
       </div>
+
+      {belowValid ? (
+        <section className="wg-card overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--wg-line)] px-5 py-3">
+            <h3 className="text-sm font-semibold">
+              Below-Frequency Results (fc &lt; {belowNum} GHz)
+            </h3>
+            <span className="font-mono text-xs text-[var(--wg-ink2)]">{belowResults.length} mode(s)</span>
+          </div>
+          <ModeDataTable modes={belowPreview} showRank />
+          {belowMoreCount > 0 ? (
+            <div className="flex items-center justify-between border-t border-[var(--wg-line)] px-5 py-3 text-xs text-[var(--wg-ink2)]">
+              <span>
+                Showing {belowPreview.length} of {belowResults.length} (+{belowMoreCount} more)
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowAllBelow((v) => !v)}
+                className="wg-btn-outline px-3 py-1 text-xs"
+              >
+                {showAllBelow ? "Show fewer" : `Show all (${belowResults.length})`}
+              </button>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      {rangeNumbersValid && !rangeOrderError ? (
+        <section className="wg-card overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--wg-line)] px-5 py-3">
+            <h3 className="text-sm font-semibold">
+              Cutoff Range Results [{minNum}, {maxNum}] GHz
+            </h3>
+            <span className="font-mono text-xs text-[var(--wg-ink2)]">{rangeResults.length} mode(s)</span>
+          </div>
+          <ModeDataTable modes={rangePreview} showRank />
+          {rangeMoreCount > 0 ? (
+            <div className="flex items-center justify-between border-t border-[var(--wg-line)] px-5 py-3 text-xs text-[var(--wg-ink2)]">
+              <span>
+                Showing {rangePreview.length} of {rangeResults.length} (+{rangeMoreCount} more)
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowAllRange((v) => !v)}
+                className="wg-btn-outline px-3 py-1 text-xs"
+              >
+                {showAllRange ? "Show fewer" : `Show all (${rangeResults.length})`}
+              </button>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
 
       <section className="wg-card overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--wg-line)] px-5 py-4">
@@ -286,9 +354,9 @@ export default function ModeExplorer() {
               );
             })}
           </div>
-          <button type="button" onClick={copyModeList} className="wg-btn-outline text-xs">
-            {copied ? <Check size={14} /> : <Copy size={14} />}
-            <span aria-live="polite">{copied ? "Copied list" : "Copy list"}</span>
+          <button type="button" onClick={() => copyModes("table", filteredModes)} className="wg-btn-outline text-xs">
+            {copiedKey === "table" ? <Check size={14} /> : <Copy size={14} />}
+            <span aria-live="polite">{copiedKey === "table" ? "Copied list" : "Copy list"}</span>
           </button>
         </div>
 

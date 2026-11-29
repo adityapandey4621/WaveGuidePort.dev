@@ -1,5 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: "class",
   content: ["./index.html", "./src/**/*.{js,jsx,ts,tsx}"],
   theme: {
     extend: {
@@ -8,9 +9,7 @@ export default {
         panel: "#121821",
         hairline: "#1E293B",
         cyan: "#38BDF8",
-        emerald: "#10B981",
-        amber: "#F59E0B",
-        rose: "#EF4444"
+        emerald: "#10B981"
       },
       fontFamily: {
         sans: ["Inter Display", "Inter", "system-ui", "sans-serif"],
