@@ -228,7 +228,7 @@ const DEFAULT_FOOTER = {
   ],
   city: "Kota",
   timeZone: "Asia/Kolkata",
-  note: "Built for ECT 307 · UI template MIT © Kedhareswer Naidu.",
+  note: "Built for ECT 307 · Made with love by Aditya and Rohit.",
 }
 // #endregion content
 
