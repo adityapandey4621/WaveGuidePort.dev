@@ -19,7 +19,7 @@ Mode generation uses a `Set` keyed by `TE:${m}:${n}` or `TM:${m}:${n}`. Insert-b
 Sorting is implemented recursively. Each merge pass copies values into left/right runs and uses explicit comparison in cutoff, `m`, `n`, and type order. Time is `O(N log N)`, auxiliary space is `O(N)`. Native `Array.sort()` is prohibited for mode ranking.
 
 ## Binary Search
-`findModesBelowFrequency(sortedModes, fHz)` is strict: `fcHz < fHz`. It uses a manual upper-bound search. Complexity is `O(log N)`.
+`findModesBelowFrequency(sortedModes, fHz)` is strict: `fcHz < fHz`. It uses a manual lower-bound search. Complexity is `O(log N)`.
 
 `findModesInCutoffRange(sortedModes, minHz, maxHz)` uses manual lower-bound and upper-bound searches and copies `[first,last)` to a result. Complexity is `O(log N + K)`.
 

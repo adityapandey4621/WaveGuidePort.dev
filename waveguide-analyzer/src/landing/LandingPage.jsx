@@ -215,7 +215,7 @@ const FOOTER_CONFIG = {
   ],
   city: "Kota",
   timeZone: "Asia/Kolkata",
-  note: "ECT 307 · IIIT Kota · Template MIT © Kedhareswer Naidu"
+  note: "ECT 307 · IIIT Kota"
 };
 
 export default function LandingPage() {

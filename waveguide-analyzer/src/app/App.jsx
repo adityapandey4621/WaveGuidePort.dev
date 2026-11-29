@@ -1,8 +1,10 @@
 import React, { Suspense } from "react";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
 import { ThemeProvider } from "../context/ThemeContext";
 import { WaveguideProvider } from "../context/WaveguideContext";
 import AppLayout from "../components/layout/AppLayout";
+import useDocumentTitle from "../hooks/useDocumentTitle";
+import { ROUTE_TITLES } from "./routes";
 
 const LandingPage = React.lazy(() => import("../landing/LandingPage"));
 const Dashboard = React.lazy(() => import("../pages/Dashboard"));
@@ -30,6 +32,13 @@ function PageSkeleton() {
 }
 
 export function AppRoutes() {
+  const { pathname } = useLocation();
+  const normalizedPath = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  const pageTitle = Object.prototype.hasOwnProperty.call(ROUTE_TITLES, normalizedPath)
+    ? ROUTE_TITLES[normalizedPath]
+    : "Not Found";
+  useDocumentTitle(pageTitle);
+
   return (
     <Suspense fallback={<PageSkeleton />}>
       <Routes>
@@ -53,7 +62,7 @@ export function AppRoutes() {
 export default function App() {
   return (
     <ThemeProvider>
-      <BrowserRouter>
+      <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <WaveguideProvider>
           <AppRoutes />
         </WaveguideProvider>

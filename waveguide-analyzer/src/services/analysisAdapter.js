@@ -6,43 +6,31 @@ import { mergeSort, defaultModeComparator } from "../algorithms/mergeSort";
 import { buildModeIndex, findModeByLabel } from "../algorithms/modeSearch";
 import { findModesBelowFrequency, findModesInCutoffRange } from "../algorithms/frequencyFilter";
 import { formatGHz, formatModeId } from "../utils/formatters";
-import { frequenciesNearlyEqual } from "../utils/numericalTolerance";
-import { buildMockAnalysis } from "./mockAnalysis";
+import { CUTOFF_RELATIVE_TOLERANCE, nearlyEqual } from "../utils/numericalTolerance";
 
-function isNotImplementedError(error) {
-  return String(error?.message || "").toLowerCase().includes("not implemented");
-}
+const SUBSCRIPT_DIGITS = {
+  "₀": "0",
+  "₁": "1",
+  "₂": "2",
+  "₃": "3",
+  "₄": "4",
+  "₅": "5",
+  "₆": "6",
+  "₇": "7",
+  "₈": "8",
+  "₉": "9"
+};
 
-function fallbackMergeSort(values, compare) {
-  if (values.length < 2) return values.slice();
-  const mid = Math.floor(values.length / 2);
-  const left = fallbackMergeSort(values.slice(0, mid), compare);
-  const right = fallbackMergeSort(values.slice(mid), compare);
-  const out = [];
-  let i = 0;
-  let j = 0;
-  while (i < left.length && j < right.length) {
-    if (compare(left[i], right[j]) <= 0) {
-      out.push(left[i]);
-      i += 1;
-    } else {
-      out.push(right[j]);
-      j += 1;
-    }
+export function normalizeLabel(label) {
+  const ascii = String(label || "").replace(/[₀-₉]/g, (ch) => SUBSCRIPT_DIGITS[ch] || ch);
+  const commaMatch = ascii.match(/^\s*(te|tm)\s*[_\-\s]*(\d+)\s*,\s*(\d+)\s*$/i);
+  if (commaMatch) {
+    const type = commaMatch[1].toUpperCase();
+    const m = Number(commaMatch[2]);
+    const n = Number(commaMatch[3]);
+    return m < 10 && n < 10 ? `${type}${m}${n}` : `${type}${m},${n}`;
   }
-  while (i < left.length) {
-    out.push(left[i]);
-    i += 1;
-  }
-  while (j < right.length) {
-    out.push(right[j]);
-    j += 1;
-  }
-  return out;
-}
-
-function normalizeLabel(label) {
-  return String(label || "").replace(/[\s\-_]+/g, "").toUpperCase();
+  return ascii.replace(/[\s\-_]+/g, "").toUpperCase();
 }
 
 /**
@@ -78,12 +66,8 @@ function runSquareEnginePipeline(input) {
  * Adapt engine result into the canonical frontend analysis contract.
  */
 function adaptEngineResult(result, input) {
-  // Already in adapted mock/test shape
-  if (result && Array.isArray(result.dominant) && result.counts) {
-    return {
-      ...result,
-      isMock: Boolean(result.isMock)
-    };
+  if (result && result.valid === false) {
+    throw new Error(result.error || "Waveguide analysis failed");
   }
 
   const rawModes = Array.isArray(result?.modes) ? result.modes : [];
@@ -97,8 +81,8 @@ function adaptEngineResult(result, input) {
     const isDom =
       dominantFcHz !== null &&
       (typeof mode.fcHz === "number"
-        ? frequenciesNearlyEqual(mode.fcHz, dominantFcHz, 1.0)
-        : Math.abs(mode.fcGHz - rawModes[0].fcGHz) <= 1e-6);
+        ? nearlyEqual(mode.fcHz, dominantFcHz, CUTOFF_RELATIVE_TOLERANCE)
+        : nearlyEqual(mode.fcGHz, rawModes[0].fcGHz, CUTOFF_RELATIVE_TOLERANCE));
 
     if (isDom) dominant.push(id);
 
@@ -109,11 +93,19 @@ function adaptEngineResult(result, input) {
       degMap.set(degId, existing);
     }
 
+    const lambdaCMm = typeof mode.kc === "number" && mode.kc > 0 ? ((2 * Math.PI) / mode.kc) * 1000 : null;
+    const lambdaGMm =
+      status === "Propagating" && typeof mode.beta === "number" && mode.beta > 0
+        ? ((2 * Math.PI) / mode.beta) * 1000
+        : null;
+
     return {
       ...mode,
       id,
       status,
-      isDominant: isDom
+      isDominant: isDom,
+      lambdaCMm,
+      lambdaGMm
     };
   });
 
@@ -177,7 +169,6 @@ function adaptEngineResult(result, input) {
   const modeIndex = buildModeIndex(modes);
 
   return {
-    isMock: Boolean(result?.isMock),
     input: {
       aMm: input.aMm,
       bMm: input.bMm,
@@ -208,36 +199,22 @@ function adaptEngineResult(result, input) {
 }
 
 /**
- * Run waveguide analysis through the Phase-2 engine when connected, else fall back to mock data.
+ * Run waveguide analysis through the pure electromagnetic engine.
  * @param {{aMm:number,bMm:number,fGHz:number,mMax:number,nMax:number}} input
  */
 export function runAnalysis(input) {
-  try {
-    let result = analyzeWaveguide(input);
-    if (result && result.valid === false && input.aMm === input.bMm && input.bMm > 0 && input.fGHz > 0) {
-      result = runSquareEnginePipeline(input);
-    }
-    return adaptEngineResult(result, input);
-  } catch (error) {
-    if (isNotImplementedError(error)) {
-      return buildMockAnalysis(input);
-    }
-    throw error;
+  let result = analyzeWaveguide(input);
+  if (result && result.valid === false && input.aMm === input.bMm && input.bMm > 0 && input.fGHz > 0) {
+    result = runSquareEnginePipeline(input);
   }
+  return adaptEngineResult(result, input);
 }
 
 /**
- * Sort mode records using the repository mergeSort (with mergeSort fallback if Phase 3 is pending).
+ * Sort mode records using the repository mergeSort.
  */
 export function sortModes(modes, compare) {
-  try {
-    return mergeSort(modes, compare);
-  } catch (error) {
-    if (isNotImplementedError(error)) {
-      return fallbackMergeSort(modes, compare);
-    }
-    throw error;
-  }
+  return mergeSort(modes, compare);
 }
 
 /**
@@ -248,24 +225,11 @@ export function searchMode(analysis, label) {
   const normalized = normalizeLabel(label);
   if (!normalized) return null;
 
-  if (!analysis.isMock) {
-    try {
-      const index =
-        analysis.modeIndex instanceof Map
-          ? analysis.modeIndex
-          : new Map(analysis.modes.map((m) => [normalizeLabel(m.id), m]));
-      return findModeByLabel(index, normalized);
-    } catch (error) {
-      if (!isNotImplementedError(error)) throw error;
-    }
-  }
-
-  const map = new Map();
-  for (let i = 0; i < analysis.modes.length; i += 1) {
-    const mode = analysis.modes[i];
-    map.set(normalizeLabel(mode.id), mode);
-  }
-  return map.get(normalized) ?? null;
+  const index =
+    analysis.modeIndex instanceof Map
+      ? analysis.modeIndex
+      : buildModeIndex(analysis.modes);
+  return findModeByLabel(index, normalized);
 }
 
 /**
@@ -273,28 +237,7 @@ export function searchMode(analysis, label) {
  */
 export function modesBelow(analysis, fGHz) {
   if (!analysis || !Array.isArray(analysis.modes) || !Number.isFinite(fGHz)) return [];
-  const modes = analysis.modes;
-  const fHz = fGHz * 1e9;
-
-  if (!analysis.isMock) {
-    try {
-      return findModesBelowFrequency(modes, fHz);
-    } catch (error) {
-      if (!isNotImplementedError(error)) throw error;
-    }
-  }
-
-  let lo = 0;
-  let hi = modes.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (modes[mid].fcGHz < fGHz - 1e-12) {
-      lo = mid + 1;
-    } else {
-      hi = mid;
-    }
-  }
-  return modes.slice(0, lo);
+  return findModesBelowFrequency(analysis.modes, fGHz * 1e9);
 }
 
 /**
@@ -303,37 +246,5 @@ export function modesBelow(analysis, fGHz) {
 export function modesInRange(analysis, minGHz, maxGHz) {
   if (!analysis || !Array.isArray(analysis.modes)) return [];
   if (!Number.isFinite(minGHz) || !Number.isFinite(maxGHz) || minGHz > maxGHz) return [];
-  const modes = analysis.modes;
-
-  if (!analysis.isMock) {
-    try {
-      return findModesInCutoffRange(modes, minGHz * 1e9, maxGHz * 1e9);
-    } catch (error) {
-      if (!isNotImplementedError(error)) throw error;
-    }
-  }
-
-  let lo = 0;
-  let hi = modes.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (modes[mid].fcGHz < minGHz - 1e-12) {
-      lo = mid + 1;
-    } else {
-      hi = mid;
-    }
-  }
-  const start = lo;
-
-  lo = start;
-  hi = modes.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (modes[mid].fcGHz <= maxGHz + 1e-12) {
-      lo = mid + 1;
-    } else {
-      hi = mid;
-    }
-  }
-  return modes.slice(start, lo);
+  return findModesInCutoffRange(analysis.modes, minGHz * 1e9, maxGHz * 1e9);
 }

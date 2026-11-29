@@ -1,5 +1,5 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { runAnalysis } from "../services/analysisAdapter";
 import { detectMatchingPresetId, findPresetById, WAVEGUIDE_PRESETS } from "../services/presets";
 import { validateRawWaveguideInputs } from "../utils/uiValidation";
@@ -14,24 +14,48 @@ const DEFAULT_RAW = {
 
 const WaveguideContext = createContext(null);
 
+function resolveInitialFromParams(searchParams) {
+  const hasExplicit = ["a", "b", "f", "m", "n"].some((k) => searchParams.has(k));
+  if (hasExplicit) {
+    const candidate = {
+      a: searchParams.get("a") ?? DEFAULT_RAW.a,
+      b: searchParams.get("b") ?? DEFAULT_RAW.b,
+      f: searchParams.get("f") ?? DEFAULT_RAW.f,
+      mMax: searchParams.get("m") ?? DEFAULT_RAW.mMax,
+      nMax: searchParams.get("n") ?? DEFAULT_RAW.nMax
+    };
+    const check = validateRawWaveguideInputs(candidate);
+    if (check.isValid) {
+      return {
+        raw: candidate,
+        presetId: detectMatchingPresetId(candidate.a, candidate.b)
+      };
+    }
+  }
+  const preset = findPresetById(searchParams.get("preset"));
+  if (preset) {
+    return {
+      raw: { a: preset.a, b: preset.b, f: preset.f, mMax: preset.mMax, nMax: preset.nMax },
+      presetId: preset.id
+    };
+  }
+  return { raw: DEFAULT_RAW, presetId: "wr90" };
+}
+
 export function WaveguideProvider({ children }) {
   const [searchParams] = useSearchParams();
+  const location = useLocation();
   const presetParam = searchParams.get("preset");
 
-  const [rawInputs, setRawInputs] = useState(() => {
-    const preset = findPresetById(presetParam);
-    if (preset) {
-      return { a: preset.a, b: preset.b, f: preset.f, mMax: preset.mMax, nMax: preset.nMax };
-    }
-    return DEFAULT_RAW;
-  });
-
-  const [presetId, setPresetId] = useState(() => {
-    const preset = findPresetById(presetParam);
-    return preset ? preset.id : "wr90";
-  });
+  const initial = useMemo(() => resolveInitialFromParams(searchParams), []);
+  const [rawInputs, setRawInputs] = useState(initial.raw);
+  const [presetId, setPresetId] = useState(initial.presetId);
+  const [retryCount, setRetryCount] = useState(0);
+  const lastPresetRef = useRef(presetParam);
 
   useEffect(() => {
+    if (presetParam === lastPresetRef.current) return;
+    lastPresetRef.current = presetParam;
     const preset = findPresetById(presetParam);
     if (preset) {
       setRawInputs({ a: preset.a, b: preset.b, f: preset.f, mMax: preset.mMax, nMax: preset.nMax });
@@ -53,10 +77,40 @@ export function WaveguideProvider({ children }) {
     return () => window.clearTimeout(timer);
   }, [validation.isValid, validation.parsed]);
 
-  const analysis = useMemo(() => {
-    if (!debouncedParsed) return null;
-    return runAnalysis(debouncedParsed);
-  }, [debouncedParsed]);
+  useEffect(() => {
+    if (typeof window === "undefined" || !location.pathname.startsWith("/app")) return;
+    if (!validation.isValid) return;
+    const params = new URLSearchParams(window.location.search);
+    params.delete("preset");
+    params.set("a", rawInputs.a);
+    params.set("b", rawInputs.b);
+    params.set("f", rawInputs.f);
+    params.set("m", rawInputs.mMax);
+    params.set("n", rawInputs.nMax);
+    const nextSearch = params.toString();
+    const nextUrl = `${location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash || ""}`;
+    try {
+      window.history.replaceState(null, "", nextUrl);
+    } catch {
+      // Ignore history restrictions
+    }
+  }, [location.pathname, rawInputs, validation.isValid]);
+
+  const { analysis, analysisError } = useMemo(() => {
+    if (!debouncedParsed) return { analysis: null, analysisError: null };
+    try {
+      return { analysis: runAnalysis(debouncedParsed), analysisError: null };
+    } catch (error) {
+      return {
+        analysis: null,
+        analysisError: error instanceof Error ? error : new Error(String(error || "Waveguide analysis failed"))
+      };
+    }
+  }, [debouncedParsed, retryCount]);
+
+  const retryAnalysis = useCallback(() => {
+    setRetryCount((c) => c + 1);
+  }, []);
 
   const updateValue = useCallback((key, value) => {
     setRawInputs((prev) => {
@@ -82,6 +136,11 @@ export function WaveguideProvider({ children }) {
     });
   }, []);
 
+  const resetInputs = useCallback(() => {
+    setPresetId("wr90");
+    setRawInputs(DEFAULT_RAW);
+  }, []);
+
   const applyCustomConfig = useCallback((nextConfig) => {
     setRawInputs((prev) => {
       const merged = { ...prev, ...nextConfig };
@@ -105,12 +164,27 @@ export function WaveguideProvider({ children }) {
       presets: WAVEGUIDE_PRESETS,
       validation,
       analysis,
+      analysisError,
+      retryAnalysis,
       updateValue,
       applyPreset,
+      resetInputs,
       applyCustomConfig,
       swapDimensions
     }),
-    [rawInputs, presetId, validation, analysis, updateValue, applyPreset, applyCustomConfig, swapDimensions]
+    [
+      rawInputs,
+      presetId,
+      validation,
+      analysis,
+      analysisError,
+      retryAnalysis,
+      updateValue,
+      applyPreset,
+      resetInputs,
+      applyCustomConfig,
+      swapDimensions
+    ]
   );
 
   return <WaveguideContext.Provider value={value}>{children}</WaveguideContext.Provider>;

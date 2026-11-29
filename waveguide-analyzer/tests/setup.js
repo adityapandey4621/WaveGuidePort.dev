@@ -23,6 +23,9 @@ if (typeof window !== "undefined") {
       disconnect() {}
     };
   }
+  if (!globalThis.ResizeObserver) {
+    globalThis.ResizeObserver = window.ResizeObserver;
+  }
 
   if (!window.IntersectionObserver) {
     window.IntersectionObserver = class IntersectionObserver {

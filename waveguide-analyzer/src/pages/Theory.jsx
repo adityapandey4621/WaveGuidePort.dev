@@ -1,4 +1,5 @@
 import React from "react";
+import AssumptionsCard from "../components/common/AssumptionsCard";
 
 const FORMULAS = [
   {
@@ -89,6 +90,8 @@ export default function Theory() {
           </div>
         </section>
       </div>
+
+      <AssumptionsCard />
     </div>
   );
 }

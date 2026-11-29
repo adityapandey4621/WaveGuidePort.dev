@@ -1,38 +1,65 @@
-import React, { useMemo, useState } from "react";
-import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import React, { useEffect, useMemo, useState } from "react";
 import { useWaveguide } from "../context/WaveguideContext";
-import { runAnalysis } from "../services/analysisAdapter";
-import SampleDataBanner from "../components/common/SampleDataBanner";
+import { modesBelow } from "../services/analysisAdapter";
+import { calculatePropagation } from "../engine/propagationCalculator";
+import ErrorBoundary from "../components/common/ErrorBoundary";
 import MetricCard from "../components/common/MetricCard";
 import ModeDataTable from "../components/tables/ModeDataTable";
 import ModeLabel from "../components/common/ModeLabel";
+import FrequencyCharts from "../visualizations/FrequencyCharts";
+
+const PROBE_PREVIEW_LIMIT = 10;
 
 export default function PropagationAnalysis() {
-  const { analysis } = useWaveguide();
+  const { analysis, analysisError, retryAnalysis } = useWaveguide();
   const [propagatingOnly, setPropagatingOnly] = useState(false);
-  const [probeFreq, setProbeFreq] = useState("15.00");
+  const [probeFreq, setProbeFreq] = useState(() => String(analysis?.input?.fGHz ?? 10));
+  const [probeTouched, setProbeTouched] = useState(false);
+  const [showAllProbe, setShowAllProbe] = useState(false);
+
+  useEffect(() => {
+    if (!probeTouched && analysis?.input?.fGHz !== undefined) {
+      setProbeFreq(String(analysis.input.fGHz));
+    }
+  }, [analysis?.input?.fGHz, probeTouched]);
 
   const probeNum = Number(probeFreq);
   const probeValid = probeFreq.trim() !== "" && Number.isFinite(probeNum) && probeNum > 0;
 
-  const probeAnalysis = useMemo(() => {
-    if (!analysis || !probeValid) return null;
-    return runAnalysis({ ...analysis.input, fGHz: probeNum });
+  const probeResults = useMemo(() => {
+    if (!analysis || !probeValid) return [];
+    const fHz = probeNum * 1e9;
+    const belowModes = modesBelow(analysis, probeNum);
+    return belowModes.map((mode) => {
+      const prop = calculatePropagation(fHz, mode.fcHz, mode.type, mode.kc);
+      const status = prop.status === "Cutoff" ? "At Cutoff" : prop.status;
+      const lambdaCMm = typeof mode.kc === "number" && mode.kc > 0 ? ((2 * Math.PI) / mode.kc) * 1000 : null;
+      const lambdaGMm =
+        status === "Propagating" && typeof prop.beta === "number" && prop.beta > 0
+          ? ((2 * Math.PI) / prop.beta) * 1000
+          : null;
+      return {
+        ...mode,
+        ...prop,
+        status,
+        lambdaCMm,
+        lambdaGMm
+      };
+    });
   }, [analysis, probeValid, probeNum]);
+
+  useEffect(() => {
+    setShowAllProbe(false);
+  }, [probeFreq, analysis]);
 
   const visibleModes = useMemo(() => {
     if (!analysis) return [];
     return propagatingOnly ? analysis.modes.filter((m) => m.status === "Propagating") : analysis.modes;
   }, [analysis, propagatingOnly]);
 
-  const sweepChartData = useMemo(() => {
-    if (!analysis) return [];
-    return analysis.modes.slice(0, 16).map((m) => ({
-      id: m.id,
-      beta: typeof m.beta === "number" ? Number(m.beta.toFixed(2)) : 0,
-      alpha: typeof m.alpha === "number" ? Number(m.alpha.toFixed(2)) : 0
-    }));
-  }, [analysis]);
+  if (analysisError) {
+    return <ErrorBoundary error={analysisError} onRetry={retryAnalysis} />;
+  }
 
   if (!analysis) {
     return (
@@ -47,7 +74,7 @@ export default function PropagationAnalysis() {
   const lowestVgList = analysis.extrema.lowestVg;
 
   const renderModeIdChips = (ids) => {
-    if (!ids.length) return "No propagating mode";
+    if (!ids.length) return "No propagating mode at this frequency";
     return (
       <span className="inline-flex flex-wrap gap-1.5">
         {ids.map((id) => {
@@ -58,34 +85,41 @@ export default function PropagationAnalysis() {
     );
   };
 
+  const probeTruncatedCount = Math.max(0, probeResults.length - PROBE_PREVIEW_LIMIT);
+  const displayedProbeModes = showAllProbe ? probeResults : probeResults.slice(0, PROBE_PREVIEW_LIMIT);
+
   return (
     <div className="space-y-5">
-      <SampleDataBanner show={Boolean(analysis.isMock)} />
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <MetricCard
           label="Propagating"
           value={analysis.counts.propagating}
           accent={hasPropagating ? "text-[var(--wg-prop-fg)]" : "text-[var(--wg-evan-fg)]"}
-          note={`${analysis.counts.atCutoff} at cutoff · ${analysis.counts.evanescent} evanescent`}
-        />
-        <MetricCard
-          label="Highest Phase Velocity (vp)"
-          value={renderModeIdChips(highestVpList)}
-          accent="text-[var(--wg-accent-fg)]"
-          note={hasPropagating ? "All tied maxima shown" : "No propagating mode"}
-        />
-        <MetricCard
-          label="Lowest Group Velocity (vg)"
-          value={renderModeIdChips(lowestVgList)}
-          accent="text-[var(--wg-accent-fg)]"
-          note={hasPropagating ? "All tied minima shown" : "No propagating mode"}
+          note={`f > fc out of ${analysis.counts.total} modes`}
         />
         <MetricCard
           label="At Cutoff"
           value={analysis.counts.atCutoff}
           accent="text-[var(--wg-cutoff-fg)]"
           note="β = 0, vp = ∞, vg = 0"
+        />
+        <MetricCard
+          label="Evanescent"
+          value={analysis.counts.evanescent}
+          accent="text-[var(--wg-evan-fg)]"
+          note="f < fc · α > 0, λg = N/A"
+        />
+        <MetricCard
+          label="Highest Phase Velocity (vp)"
+          value={renderModeIdChips(highestVpList)}
+          accent="text-[var(--wg-accent-fg)]"
+          note={hasPropagating ? "All tied maxima shown" : "No propagating mode at this frequency"}
+        />
+        <MetricCard
+          label="Lowest Group Velocity (vg)"
+          value={renderModeIdChips(lowestVgList)}
+          accent="text-[var(--wg-accent-fg)]"
+          note={hasPropagating ? "All tied minima shown" : "No propagating mode at this frequency"}
         />
       </div>
 
@@ -94,17 +128,20 @@ export default function PropagationAnalysis() {
           role="status"
           className="wg-card border-[var(--wg-evan-border)] bg-[var(--wg-evan-bg)] p-5 text-sm text-[var(--wg-evan-fg)]"
         >
-          <strong>No propagating mode</strong> — all modes at {analysis.input.fGHz.toFixed(3)} GHz are evanescent or at
-          cutoff.
+          <strong>No propagating mode at this frequency</strong> — all modes at {analysis.input.fGHz.toFixed(3)} GHz
+          are evanescent or at cutoff.
         </section>
       ) : null}
+
+      <FrequencyCharts analysis={analysis} />
 
       <section className="wg-card overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--wg-line)] px-5 py-4">
           <div>
             <h2 className="text-base font-semibold">Propagation Parameters</h2>
             <p className="text-xs text-[var(--wg-ink2)]">
-              Asterisk (*) marks the characteristic wave impedance matching each mode type (Z_TE for TE, Z_TM for TM).
+              Includes cutoff wavelength λc = 2π/kc, guide wavelength λg = 2π/β (N/A when evanescent), and characteristic
+              impedance (*).
             </p>
           </div>
           <label className="wg-pill inline-flex cursor-pointer items-center gap-2 border border-[var(--wg-line)] px-3.5 py-1.5 text-xs font-medium">
@@ -118,16 +155,19 @@ export default function PropagationAnalysis() {
           </label>
         </div>
 
-        <ModeDataTable modes={visibleModes} showImpedance />
+        <ModeDataTable modes={visibleModes} showWavelengths showImpedance />
       </section>
 
-      <div className="grid gap-5 xl:grid-cols-2">
-        <section className="wg-card p-5 md:p-6">
-          <h2 className="text-base font-semibold">Propagation at Another Frequency</h2>
-          <p className="mt-1 text-xs text-[var(--wg-ink2)]">
-            Evaluate the same geometry ({analysis.input.aMm} × {analysis.input.bMm} mm) at a secondary probe frequency.
-          </p>
-          <div className="mt-4 flex flex-wrap items-end gap-3">
+      <section className="wg-card overflow-hidden">
+        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--wg-line)] p-5 md:p-6">
+          <div>
+            <h2 className="text-base font-semibold">Propagation at Another Frequency</h2>
+            <p className="mt-1 text-xs text-[var(--wg-ink2)]">
+              Lower-bound binary search on sorted cutoffs for {analysis.input.aMm} × {analysis.input.bMm} mm (strict fc &lt; f).
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-end gap-3">
             <label className="block text-xs text-[var(--wg-ink2)]">
               Probe frequency (GHz)
               <input
@@ -136,62 +176,51 @@ export default function PropagationAnalysis() {
                 className="wg-field mt-1.5 w-44"
                 aria-label="Probe frequency GHz"
                 value={probeFreq}
-                onChange={(e) => setProbeFreq(e.target.value)}
+                onChange={(e) => {
+                  setProbeTouched(true);
+                  setProbeFreq(e.target.value);
+                }}
               />
             </label>
-            {probeAnalysis ? (
+            {probeValid ? (
               <div className="rounded-2xl border border-[var(--wg-line)] bg-[var(--wg-paper)] px-4 py-2.5 font-mono text-xs">
-                Propagating: <strong>{probeAnalysis.counts.propagating}</strong> / {probeAnalysis.counts.total} ·{" "}
-                Evanescent: <strong>{probeAnalysis.counts.evanescent}</strong>
+                Propagating: <strong>{probeResults.length}</strong> / {analysis.counts.total}
               </div>
             ) : (
-              <span className="text-xs text-[var(--wg-evan-fg)]">Enter a positive frequency.</span>
+              <span role="alert" className="text-xs text-[var(--wg-evan-fg)]">
+                Enter a positive frequency (&gt; 0 GHz).
+              </span>
             )}
           </div>
-          {probeAnalysis ? (
-            <div className="mt-4 flex flex-wrap gap-1.5">
-              {probeAnalysis.modes
-                .filter((m) => m.status === "Propagating")
-                .slice(0, 12)
-                .map((m) => (
-                  <span
-                    key={m.id}
-                    className="wg-pill border border-[var(--wg-prop-border)] bg-[var(--wg-prop-bg)] px-2.5 py-0.5 font-mono text-xs text-[var(--wg-prop-fg)]"
-                  >
-                    {m.id}
-                  </span>
-                ))}
-              {probeAnalysis.counts.propagating === 0 ? (
-                <span className="text-xs text-[var(--wg-ink2)]">No propagating mode at {probeNum} GHz.</span>
-              ) : null}
-            </div>
-          ) : null}
-        </section>
+        </div>
 
-        <section className="wg-card p-5 md:p-6">
-          <h2 className="text-base font-semibold">Phase (β) vs Attenuation (α) Profile</h2>
-          <p className="mt-1 text-xs text-[var(--wg-ink2)]">Mode-by-mode comparison at {analysis.input.fGHz} GHz</p>
-          <div className="mt-4 h-56 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={sweepChartData} margin={{ top: 8, right: 12, left: 0, bottom: 8 }}>
-                <XAxis dataKey="id" tick={{ fontSize: 10, fill: "var(--wg-ink2)" }} />
-                <YAxis tick={{ fontSize: 10, fill: "var(--wg-ink2)" }} />
-                <Tooltip
-                  contentStyle={{
-                    background: "var(--wg-card)",
-                    border: "1px solid var(--wg-line)",
-                    borderRadius: "14px",
-                    color: "var(--wg-ink)",
-                    fontSize: "12px"
-                  }}
-                />
-                <Line type="monotone" dataKey="beta" name="β (rad/m)" stroke="#10B981" strokeWidth={2} dot={{ r: 3 }} />
-                <Line type="monotone" dataKey="alpha" name="α (Np/m)" stroke="#EF4444" strokeWidth={2} dot={{ r: 3 }} />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        </section>
-      </div>
+        {probeValid ? (
+          probeResults.length > 0 ? (
+            <>
+              <ModeDataTable modes={displayedProbeModes} showWavelengths showImpedance />
+              {probeTruncatedCount > 0 ? (
+                <div className="flex items-center justify-between border-t border-[var(--wg-line)] px-5 py-3 text-xs text-[var(--wg-ink2)]">
+                  <span>
+                    Showing {displayedProbeModes.length} of {probeResults.length} propagating modes (+{probeTruncatedCount}{" "}
+                    more)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowAllProbe((v) => !v)}
+                    className="wg-btn-outline px-3 py-1 text-xs"
+                  >
+                    {showAllProbe ? "Show fewer" : `Show all (${probeResults.length})`}
+                  </button>
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <div className="px-5 py-6 text-sm text-[var(--wg-ink2)]">
+              No propagating mode at this frequency ({probeNum} GHz).
+            </div>
+          )
+        ) : null}
+      </section>
     </div>
   );
 }

@@ -13,7 +13,7 @@ WaveGuide Analyzer is a browser-only rectangular-waveguide engineering platform.
 ## Physics correctness mandate
 - Use SI units internally: meters, Hz, radians per second, and radians per meter.
 - Convert user-facing mm and GHz at engine boundaries only.
-- Enforce `a > b > 0`, positive frequency, and integer non-negative mode bounds.
+- Enforce `a ≥ b > 0`, positive frequency, and integer non-negative mode bounds.
 - Use TE indices with `m,n >= 0` except `(0,0)`; use TM with both indices greater than zero.
 - Never divide by beta at or near cutoff. Represent cutoff by `beta = 0`, `vp = Infinity`, `vg = 0`, and the appropriate symbolic impedance.
 - Evanescent modes have real attenuation `alpha` and purely reactive impedances.

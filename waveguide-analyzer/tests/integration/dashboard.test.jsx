@@ -6,6 +6,7 @@ import { ThemeProvider } from "../../src/context/ThemeContext";
 import { WaveguideProvider } from "../../src/context/WaveguideContext";
 import { AppRoutes } from "../../src/app/App";
 import ModeDataTable from "../../src/components/tables/ModeDataTable";
+import { nearlyEqual } from "../../src/utils/numericalTolerance";
 import * as analysisEngine from "../../src/engine/analysisEngine";
 
 vi.mock("gsap", () => {
@@ -60,7 +61,10 @@ vi.mock("gsap/ScrollTrigger", () => ({
 function renderApp(initialEntries = ["/"]) {
   return render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={initialEntries}>
+      <MemoryRouter
+        initialEntries={initialEntries}
+        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+      >
         <WaveguideProvider>
           <AppRoutes />
         </WaveguideProvider>
@@ -76,8 +80,9 @@ describe("WaveGuide Analyzer frontend integration", () => {
 
   it("renders landing without pricing/testimonial/studio text and navigates to /app on Launch analyzer", async () => {
     renderApp(["/"]);
-    const launchButtons = await screen.findAllByText("Launch analyzer");
+    const launchButtons = await screen.findAllByText("Launch analyzer", {}, { timeout: 5000 });
     expect(launchButtons.length).toBeGreaterThan(0);
+    expect(launchButtons[0].closest("a")).toHaveAttribute("href", "/app");
 
     const visibleText = Array.from(document.querySelectorAll("header, main, footer"))
       .map((el) => el.textContent || "")
@@ -86,12 +91,12 @@ describe("WaveGuide Analyzer frontend integration", () => {
     expect(screen.queryByText(/pricing|testimonial|studio/i)).not.toBeInTheDocument();
 
     fireEvent.click(launchButtons[0].closest("a"));
-    expect(await screen.findByText("Waveguide Configuration")).toBeInTheDocument();
+    expect(await screen.findByText("Waveguide Configuration", {}, { timeout: 5000 })).toBeInTheDocument();
   });
 
   it("validates dimensions and swaps a and b when b > a", async () => {
     renderApp(["/app"]);
-    const broadInput = await screen.findByLabelText(/Broad wall a/i);
+    const broadInput = await screen.findByLabelText(/Broad wall a/i, {}, { timeout: 5000 });
     const narrowInput = screen.getByLabelText(/Narrow wall b/i);
 
     fireEvent.change(broadInput, { target: { value: "10" } });
@@ -106,9 +111,9 @@ describe("WaveGuide Analyzer frontend integration", () => {
     expect(screen.queryByText(/Dimensions require a ≥ b > 0/i)).not.toBeInTheDocument();
   });
 
-  it("fills inputs from ?preset=square and preset buttons", async () => {
+  it("fills inputs from ?preset=square, preset chips, and Reset button", async () => {
     renderApp(["/app?preset=square"]);
-    const broadInput = await screen.findByLabelText(/Broad wall a/i);
+    const broadInput = await screen.findByLabelText(/Broad wall a/i, {}, { timeout: 5000 });
     const narrowInput = screen.getByLabelText(/Narrow wall b/i);
     expect(broadInput.value).toBe("40");
     expect(narrowInput.value).toBe("40");
@@ -116,24 +121,25 @@ describe("WaveGuide Analyzer frontend integration", () => {
     fireEvent.click(screen.getByRole("button", { name: "WR-62" }));
     expect(broadInput.value).toBe("15.799");
     expect(narrowInput.value).toBe("7.899");
+
+    fireEvent.click(screen.getByRole("button", { name: /Reset/i }));
+    expect(broadInput.value).toBe("22.86");
+    expect(narrowInput.value).toBe("10.16");
   });
 
-  it("shows mock banner only when isMock is true", async () => {
+  it("shows ErrorBoundary with Retry button when engine throws instead of mock data", async () => {
     const spy = vi.spyOn(analysisEngine, "analyzeWaveguide");
-
-    // Live engine connected -> isMock is false -> no mock banner
-    const { unmount } = renderApp(["/app"]);
-    expect(await screen.findByText("Waveguide Configuration")).toBeInTheDocument();
-    expect(screen.queryByText("MOCK DATA – engine not connected")).not.toBeInTheDocument();
-    unmount();
-
-    // Engine throwing "not implemented" -> adapter falls back to mock -> banner appears
     spy.mockImplementation(() => {
-      throw new Error("Analysis pipeline is not implemented until Phase 2");
+      throw new Error("Simulated engine failure");
     });
 
     renderApp(["/app"]);
-    expect(await screen.findByText("MOCK DATA – engine not connected")).toBeInTheDocument();
+    expect(await screen.findByText("Unable to complete analysis", {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getByText("Simulated engine failure")).toBeInTheDocument();
+
+    spy.mockRestore();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("First Five Ranked Modes", {}, { timeout: 5000 })).toBeInTheDocument();
   });
 
   it("renders TM modes as TM (not TE)", () => {
@@ -161,14 +167,15 @@ describe("WaveGuide Analyzer frontend integration", () => {
 
   it("handles exact search found/not found and range min>max validation on /app/modes", async () => {
     renderApp(["/app/modes"]);
-    const searchInput = await screen.findByLabelText("Exact mode search");
+    const searchInput = await screen.findByLabelText("Exact mode search", {}, { timeout: 5000 });
+    expect(document.title).toBe("Modes · WaveGuide Analyzer");
 
     fireEvent.change(searchInput, { target: { value: "TM_11" } });
     const tmMatches = screen.getAllByText((_, el) => el?.tagName === "SPAN" && el?.textContent === "TM11");
     expect(tmMatches.length).toBeGreaterThanOrEqual(2);
 
     fireEvent.change(searchInput, { target: { value: "TE99" } });
-    expect(screen.getByText(/Mode not found/i)).toBeInTheDocument();
+    expect(screen.getByText(/TE99 exceeds m_max \(3\)/i)).toBeInTheDocument();
 
     const minInput = screen.getByLabelText("Cutoff range min GHz");
     const maxInput = screen.getByLabelText("Cutoff range max GHz");
@@ -179,7 +186,7 @@ describe("WaveGuide Analyzer frontend integration", () => {
 
   it("shows empty-propagation state when operating frequency is below dominant cutoff", async () => {
     renderApp(["/app"]);
-    const freqInput = await screen.findByLabelText(/Frequency f/i);
+    const freqInput = await screen.findByLabelText(/Frequency f/i, {}, { timeout: 5000 });
     fireEvent.change(freqInput, { target: { value: "1.0" } });
 
     await waitFor(() => {
@@ -189,7 +196,7 @@ describe("WaveGuide Analyzer frontend integration", () => {
 
   it("renders all Task E sections in Report Output tab", async () => {
     renderApp(["/app/report"]);
-    expect(await screen.findByText("Task E Assignment Output Report")).toBeInTheDocument();
+    expect(await screen.findByText("Task E Assignment Output Report", {}, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.getByText(/Task A & B/i)).toBeInTheDocument();
     expect(screen.getByText(/Task C & D/i)).toBeInTheDocument();
     expect(screen.getByText(/Task E · Complete Parameter Table/i)).toBeInTheDocument();
@@ -197,11 +204,42 @@ describe("WaveGuide Analyzer frontend integration", () => {
 
   it("persists theme toggle to localStorage and document class", async () => {
     renderApp(["/app"]);
-    const toggleBtn = await screen.findByRole("button", { name: /Switch to dark theme/i });
+    const toggleBtn = await screen.findByRole("button", { name: /Switch to dark theme/i }, { timeout: 5000 });
     fireEvent.click(toggleBtn);
 
     expect(window.localStorage.getItem("wg-theme")).toBe("dark");
     expect(document.documentElement.classList.contains("dark")).toBe(true);
     expect(document.documentElement.getAttribute("data-scheme")).toBe("dark");
+  });
+
+  it("links form errors with aria-describedby, omits min='any', shows 0-20 hints, and moves Self-tests to footer", async () => {
+    renderApp(["/app"]);
+    const broadInput = await screen.findByLabelText(/Broad wall a/i, {}, { timeout: 5000 });
+    expect(broadInput.getAttribute("min")).toBeNull();
+    expect(screen.getAllByText("0–20").length).toBe(2);
+
+    fireEvent.change(broadInput, { target: { value: "-1" } });
+    const errId = broadInput.getAttribute("aria-describedby");
+    expect(errId).toBeTruthy();
+    expect(document.getElementById(errId)).toHaveTextContent(/Broad wall a must be > 0 mm/i);
+
+    const header = document.querySelector("header");
+    expect(header.textContent).not.toMatch(/Test Runner/i);
+    const footerLink = screen.getByRole("link", { name: "Self-tests" });
+    expect(footerLink).toHaveAttribute("href", "/app/tests");
+  });
+
+  it("updates document.title per route and uses relative tolerance in nearlyEqual", async () => {
+    expect(nearlyEqual(1e9, 1e9 + 0.5, 1e-9)).toBe(true);
+    expect(nearlyEqual(1000, 1001, 1e-9)).toBe(false);
+
+    const { unmount } = renderApp(["/"]);
+    await screen.findAllByText("Launch analyzer", {}, { timeout: 5000 });
+    expect(document.title).toBe("WaveGuide Analyzer");
+    unmount();
+
+    renderApp(["/app/report"]);
+    await screen.findByText("Task E Assignment Output Report", {}, { timeout: 5000 });
+    expect(document.title).toBe("Report · WaveGuide Analyzer");
   });
 });

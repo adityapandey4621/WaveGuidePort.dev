@@ -13,7 +13,8 @@
 - [x] Integrated Overstory landing template (`src/landing/OverstoryStudioLanding.tsx`) with MIT license & `IMAGE_SWAP_TODO.md`
 - [x] Path-based SPA routing (`/`, `/app/*`, `*`) with `React.lazy` chunks & `vercel.json` rewrite
 - [x] Shared paper-and-ink design tokens (`src/styles/tokens.css`), light/dark persistence, and `AppLayout`
-- [x] `WaveguideProvider`, `analysisAdapter.js` boundary, and `mockAnalysis.js` fallback (`MOCK DATA – engine not connected`)
+- [x] `WaveguideProvider` and `analysisAdapter.js` boundary connected directly to the live engine (`analysisError` / `retryAnalysis` via `ErrorBoundary`, no mock fallback)
+- [x] Self-hosted `@fontsource` fonts (`Bodoni Moda`, `Inter`, `JetBrains Mono`), `BrandMark` leaf/waveguide mark, `useDocumentTitle`, and footer `Self-tests` link for `/app/tests`
 - [x] All 7 `/app/*` pages + `NotFound`, 2D field canvas, lazy 3D preview, and print/CSV report views
 - [x] Vitest + Testing Library integration suite (`tests/integration/dashboard.test.jsx`)
 

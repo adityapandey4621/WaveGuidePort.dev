@@ -11,6 +11,9 @@ function readStoredScheme() {
   try {
     const saved = window.localStorage.getItem(STORAGE_KEY);
     if (saved === "dark" || saved === "light") return saved;
+    if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+      return "dark";
+    }
   } catch {
     // Ignore storage failures in restricted contexts
   }

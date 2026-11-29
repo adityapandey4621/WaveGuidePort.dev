@@ -4,6 +4,7 @@ import { Menu, Moon, Sun, X } from "lucide-react";
 import { routes } from "../../app/routes";
 import { useTheme } from "../../context/ThemeContext";
 import { useWaveguide } from "../../context/WaveguideContext";
+import BrandMark from "../common/BrandMark";
 
 export default function Header() {
   const { scheme, toggleScheme } = useTheme();
@@ -25,12 +26,7 @@ export default function Header() {
         <div className="flex h-14 items-center justify-between gap-3 rounded-full border border-[var(--wg-line)] bg-[var(--wg-card)]/85 px-4 shadow-sm backdrop-blur-md">
           <div className="flex items-center gap-3">
             <Link to="/" className="flex items-center gap-2 tracking-tight text-[var(--wg-ink)]">
-              <span
-                className="grid h-7 w-7 place-items-center rounded-full bg-[var(--wg-soft)] font-mono text-xs font-bold text-[#10150d]"
-                aria-hidden="true"
-              >
-                WG
-              </span>
+              <BrandMark className="h-7 w-7 text-[var(--wg-accent-fg)]" />
               <span className="font-serif text-lg font-normal tracking-tight">WaveGuide</span>
             </Link>
             <span className="hidden rounded-full border border-[var(--wg-line)] px-3 py-1 font-mono text-xs text-[var(--wg-ink2)] sm:inline-flex">

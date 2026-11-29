@@ -26,6 +26,7 @@
 import * as React from "react"
 import { gsap } from "gsap"
 import { ScrollTrigger } from "gsap/ScrollTrigger"
+import BrandMarkIcon from "../components/common/BrandMark"
 
 if (typeof window !== "undefined") gsap.registerPlugin(ScrollTrigger)
 
@@ -228,7 +229,7 @@ const DEFAULT_FOOTER = {
   ],
   city: "Kota",
   timeZone: "Asia/Kolkata",
-  note: "Built for ECT 307 · UI template MIT © Kedhareswer Naidu.",
+  note: "Built for ECT 307 · IIIT Kota.",
 }
 // #endregion content
 
@@ -942,16 +943,8 @@ function Mark({ kind, uid }: { kind?: OvsMark; uid: string }) {
   }
 }
 
-// TODO(images): Replace BrandMark SVG with WaveGuide cross-section E-field emblem
 function BrandMark() {
-  return (
-    <svg className="ovs-svg ovs-brandmark" viewBox="0 0 32 32" aria-hidden="true">
-      {Array.from({ length: 8 }, (_, i) => (
-        <path key={i} transform={"rotate(" + i * 45 + " 16 16)"} d="M16 1.6c2.6 1.9 3.6 4.4 2.6 7.2-.6 1.6-1.6 2.4-2.6 2.8-1-.4-2-1.2-2.6-2.8-1-2.8 0-5.3 2.6-7.2z" fill="currentColor" opacity={i % 2 ? 0.55 : 1} />
-      ))}
-      <circle cx="16" cy="16" r="2.4" fill="currentColor" />
-    </svg>
-  )
+  return <BrandMarkIcon className="ovs-svg ovs-brandmark" />
 }
 
 // TODO(images): Replace Logo mark badges with waveguide preset or lab emblems
@@ -1895,7 +1888,7 @@ export default function OverstoryStudioLanding({
                 </svg>
               </button>
             ) : null}
-            <Magnet className="ovs-btn ovs-btn-dark ovs-nav-cta" href="#contact" onClick={book("nav")}>
+            <Magnet className="ovs-btn ovs-btn-dark ovs-nav-cta" href="/app" onClick={onBook ? book("nav") : undefined}>
               <span>Launch analyzer</span>
               <Arrow />
             </Magnet>
@@ -1913,7 +1906,7 @@ export default function OverstoryStudioLanding({
             {l.label}
           </a>
         ))}
-        <a href="#contact" className="ovs-btn ovs-btn-dark" onClick={book("menu")} style={{ "--i": links.length } as React.CSSProperties}>
+        <a href="/app" className="ovs-btn ovs-btn-dark" onClick={onBook ? book("menu") : undefined} style={{ "--i": links.length } as React.CSSProperties}>
           Launch analyzer <Arrow />
         </a>
       </div>
@@ -2483,7 +2476,7 @@ export default function OverstoryStudioLanding({
             </span>
             <span>{ft.note}</span>
             <button type="button" className="ovs-top" onClick={() => root.current?.scrollIntoView({ behavior: still ? "auto" : "smooth" })}>
-              Back to the canopy
+              Back to top
               <svg className="ovs-svg ovs-arrow" viewBox="0 0 16 16" aria-hidden="true">
                 <path d="M8 13V3M4 7l4-4 4 4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
@@ -2548,10 +2541,12 @@ const OVS_CSS = `
 @keyframes ovs-in{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:none}}
 
 /* buttons */
-.ovs-btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:44px;padding:0 20px;border-radius:999px;font-size:14.5px;font-weight:550;white-space:nowrap;transition:background .3s,color .3s,box-shadow .3s,border-color .3s}
+.ovs-btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:44px;padding:0 20px;border-radius:999px;font-size:14.5px;font-weight:550;white-space:nowrap;transition:box-shadow .3s,border-color .3s}
 .ovs-btn .ovs-arrow{width:15px;height:15px;transition:transform .45s cubic-bezier(.2,.8,.2,1)}
 .ovs-btn:hover .ovs-arrow{transform:translateX(4px)}
 .ovs-btn-dark{background:var(--ovs-ink);color:var(--ovs-paper)}
+.ovs-root .ovs-nav-cta,.ovs-root .ovs-nav-cta:visited,.ovs-root .ovs-nav-cta:hover{position:relative;z-index:2;background:#10150d;color:#f4f6f0;transition:box-shadow .3s,transform .2s}
+.ovs-root[data-scheme="dark"] .ovs-nav-cta,.ovs-root[data-scheme="dark"] .ovs-nav-cta:visited,.ovs-root[data-scheme="dark"] .ovs-nav-cta:hover{background:#edf1e6;color:#0b110e}
 .ovs-btn-dark:hover{box-shadow:0 12px 30px -12px color-mix(in oklab,var(--ovs-ink) 70%,transparent)}
 .ovs-btn-line{border:1px solid var(--ovs-line);background:transparent}
 .ovs-btn-line:hover{border-color:var(--ovs-ink)}

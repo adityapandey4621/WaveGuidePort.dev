@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { Check, Copy, Download, Printer } from "lucide-react";
 import { useWaveguide } from "../context/WaveguideContext";
-import SampleDataBanner from "../components/common/SampleDataBanner";
+import ErrorBoundary from "../components/common/ErrorBoundary";
+import AssumptionsCard from "../components/common/AssumptionsCard";
 import ModeDataTable from "../components/tables/ModeDataTable";
 import { formatFreqGHz, formatImpedance, formatQuantity } from "../utils/formatters";
 
@@ -62,7 +63,7 @@ function findByLabel(map, rawLabel):
 const COMPLEXITY_ROWS = [
   { op: "Mode Generation + Set Deduplication", time: "O(M · N)", space: "O(M · N)", note: "Canonical key TE:m:n / TM:m:n" },
   { op: "Recursive Merge Sort", time: "O(N log N)", space: "O(N)", note: "Stable sort, deterministic tie-breakers" },
-  { op: "Binary Search (below f)", time: "O(log N)", space: "O(1) search", note: "Upper-bound strict fc < f" },
+  { op: "Binary Search (below f)", time: "O(log N)", space: "O(1) search", note: "Lower-bound: strict fc < f" },
   { op: "Range Search [min, max]", time: "O(log N + K)", space: "O(K) output", note: "Lower + upper bound slice" },
   { op: "Map Exact Label Lookup", time: "O(1) avg", space: "O(N)", note: "Normalized label key (e.g. TE10)" },
   { op: "Propagating Count & Extrema", time: "O(N)", space: "O(K) ties", note: "Single linear pass over modes" }
@@ -99,7 +100,7 @@ function triggerDownload(filename, content, mimeType) {
 }
 
 export default function Report() {
-  const { analysis, applyCustomConfig } = useWaveguide();
+  const { analysis, analysisError, retryAnalysis, applyCustomConfig } = useWaveguide();
   const [tab, setTab] = useState("output");
   const [copiedCodeIdx, setCopiedCodeIdx] = useState(-1);
   const [copiedReport, setCopiedReport] = useState(false);
@@ -146,7 +147,7 @@ export default function Report() {
       `Geometry: a=${analysis.input.aMm} mm, b=${analysis.input.bMm} mm, f=${analysis.input.fGHz} GHz`,
       `Dominant: ${analysis.dominant.join(", ")}`,
       `Propagating: ${analysis.counts.propagating} of ${analysis.counts.total}`,
-      ...analysis.modes.map((m) => `${m.id}\tfc=${formatFreqGHz(m.fcGHz)}\t${m.status}`)
+      ...analysis.modes.map((m) => `${m.id}\tfc=${formatFreqGHz(m.fcGHz, 4)}\t${m.status}`)
     ].join("\n");
     const done = () => {
       setCopiedReport(true);
@@ -164,9 +165,12 @@ export default function Report() {
     ["team", "Team"]
   ];
 
+  if (analysisError) {
+    return <ErrorBoundary error={analysisError} onRetry={retryAnalysis} />;
+  }
+
   return (
     <div className="space-y-5">
-      <SampleDataBanner show={Boolean(analysis?.isMock)} />
 
       <div className="no-print flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Report sections">
@@ -401,7 +405,7 @@ export default function Report() {
                       Single-mode band:{" "}
                       <strong className="text-[var(--wg-ink)]">
                         {analysis.singleModeBand.lowGHz !== null
-                          ? `${analysis.singleModeBand.lowGHz.toFixed(3)} – ${analysis.singleModeBand.highGHz.toFixed(3)} GHz`
+                          ? `${analysis.singleModeBand.lowGHz.toFixed(4)} – ${analysis.singleModeBand.highGHz.toFixed(4)} GHz`
                           : "N/A"}
                       </strong>
                     </li>
@@ -409,11 +413,13 @@ export default function Report() {
                 </section>
               </div>
 
+              <AssumptionsCard />
+
               <section className="wg-card overflow-hidden">
                 <div className="border-b border-[var(--wg-line)] px-5 py-4">
                   <h2 className="text-base font-semibold">Task E · Complete Parameter Table</h2>
                 </div>
-                <ModeDataTable modes={analysis.modes} showRank showImpedance />
+                <ModeDataTable modes={analysis.modes} showRank showWavelengths showImpedance fcDigits={4} />
               </section>
             </>
           ) : null}
