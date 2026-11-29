@@ -198,6 +198,34 @@ function adaptEngineResult(result, input) {
   };
 }
 
+export function explainMissingMode(rawQuery, analysis) {
+  const norm = normalizeLabel(rawQuery);
+  const match = norm.match(/^(TE|TM)(\d+),?(\d+)$/);
+  if (!match) {
+    return `Mode not found for “${rawQuery}”.`;
+  }
+  const type = match[1];
+  const m = Number(match[2]);
+  const n = Number(match[3]);
+  const canonical = m < 10 && n < 10 ? `${type}${m}${n}` : `${type}${m},${n}`;
+
+  if (type === "TM" && (m === 0 || n === 0)) {
+    return `${canonical} does not exist (TM needs m ≥ 1 and n ≥ 1).`;
+  }
+  if (type === "TE" && m === 0 && n === 0) {
+    return `TE00 does not exist (TE needs m + n ≥ 1).`;
+  }
+  const mMax = analysis?.input?.mMax;
+  const nMax = analysis?.input?.nMax;
+  if (typeof mMax === "number" && m > mMax) {
+    return `${canonical} exceeds m_max (${mMax}).`;
+  }
+  if (typeof nMax === "number" && n > nMax) {
+    return `${canonical} exceeds n_max (${nMax}).`;
+  }
+  return `Mode not found for “${rawQuery}”.`;
+}
+
 /**
  * Run waveguide analysis through the pure electromagnetic engine.
  * @param {{aMm:number,bMm:number,fGHz:number,mMax:number,nMax:number}} input

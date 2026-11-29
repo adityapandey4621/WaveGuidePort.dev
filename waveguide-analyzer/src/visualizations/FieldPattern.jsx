@@ -6,7 +6,7 @@ import { PHYSICS_CONSTANTS } from "../engine/constants";
 /**
  * Evaluates normalized analytical waveguide field components at normalized coords u = x/a, v = y/b in [0, 1].
  */
-function evaluateNormalizedField(type, m, n, aM, bM, u, v) {
+export function evaluateNormalizedField(type, m, n, aM, bM, u, v) {
   const kx = (m * Math.PI) / aM;
   const ky = (n * Math.PI) / bM;
   const kc2 = kx * kx + ky * ky || 1;
@@ -147,12 +147,17 @@ function drawDimensionLine(ctx, x1, y1, x2, y2, label, color = "#94a3b8") {
   ctx.restore();
 }
 
-export default function FieldPattern({ mode, inputs, aMm, bMm, fGHz, reducedMotion = false }) {
+const FieldPattern = React.memo(function FieldPattern({ mode, inputs, aMm, bMm, fGHz, reducedMotion = false }) {
   const crossCanvasRef = useRef(null);
   const longCanvasRef = useRef(null);
   const phaseRef = useRef(0);
 
-  const [isPlaying, setIsPlaying] = useState(() => !reducedMotion);
+  const [systemReduced, setSystemReduced] = useState(() =>
+    typeof window !== "undefined" ? Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) : false
+  );
+  const effectiveReducedMotion = Boolean(reducedMotion || systemReduced);
+
+  const [isPlaying, setIsPlaying] = useState(() => !effectiveReducedMotion);
   const [speed, setSpeed] = useState(1.0);
   const [colorMode, setColorMode] = useState("signed");
   const [showE, setShowE] = useState(true);
@@ -160,8 +165,17 @@ export default function FieldPattern({ mode, inputs, aMm, bMm, fGHz, reducedMoti
   const [showPoynting, setShowPoynting] = useState(true);
 
   useEffect(() => {
-    if (reducedMotion) setIsPlaying(false);
-  }, [reducedMotion]);
+    const mq = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    if (!mq) return undefined;
+    const sync = () => setSystemReduced(Boolean(mq.matches));
+    sync();
+    mq.addEventListener?.("change", sync);
+    return () => mq.removeEventListener?.("change", sync);
+  }, []);
+
+  useEffect(() => {
+    if (effectiveReducedMotion) setIsPlaying(false);
+  }, [effectiveReducedMotion]);
 
   const aM = inputs?.aM || (aMm ? aMm / 1000 : 0.02286);
   const bM = inputs?.bM || (bMm ? bMm / 1000 : 0.01016);
@@ -670,4 +684,6 @@ export default function FieldPattern({ mode, inputs, aMm, bMm, fGHz, reducedMoti
       </div>
     </div>
   );
-}
+});
+
+export default FieldPattern;

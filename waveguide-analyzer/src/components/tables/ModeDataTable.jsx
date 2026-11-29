@@ -3,13 +3,14 @@ import StatusBadge from "../common/StatusBadge";
 import ModeLabel from "../common/ModeLabel";
 import { formatFreqGHz, formatImpedance, formatQuantity } from "../../utils/formatters";
 
-export default function ModeDataTable({
+const ModeDataTable = React.memo(function ModeDataTable({
   modes = [],
   showImpedance = false,
   showWavelengths = false,
   showRank = false,
   rankOffset = 0,
-  fcDigits = 3
+  fcDigits = 3,
+  caption = "Waveguide modes analysis table"
 }) {
   if (!modes || !modes.length) {
     return (
@@ -22,27 +23,28 @@ export default function ModeDataTable({
   return (
     <div className="technical-scrollbar overflow-x-auto">
       <table className="w-full min-w-[780px] text-left text-sm">
+        <caption className="sr-only">{caption}</caption>
         <thead className="border-b border-[var(--wg-line)]">
           <tr>
-            {showRank ? <th className="table-head px-4 py-3">#</th> : null}
-            <th className="table-head px-4 py-3">Mode</th>
-            <th className="table-head px-4 py-3">Type</th>
-            <th className="table-head px-4 py-3">Cutoff (fc)</th>
-            <th className="table-head px-4 py-3">Status</th>
-            <th className="table-head px-4 py-3">β (rad/m)</th>
-            <th className="table-head px-4 py-3">α (Np/m)</th>
-            <th className="table-head px-4 py-3">vp (m/s)</th>
-            <th className="table-head px-4 py-3">vg (m/s)</th>
+            {showRank ? <th scope="col" className="table-head px-4 py-3">#</th> : null}
+            <th scope="col" className="table-head px-4 py-3">Mode</th>
+            <th scope="col" className="table-head px-4 py-3">Type</th>
+            <th scope="col" className="table-head px-4 py-3">Cutoff (fc)</th>
+            <th scope="col" className="table-head px-4 py-3">Status</th>
+            <th scope="col" className="table-head px-4 py-3">β (rad/m)</th>
+            <th scope="col" className="table-head px-4 py-3">α (Np/m)</th>
+            <th scope="col" className="table-head px-4 py-3">vp (m/s)</th>
+            <th scope="col" className="table-head px-4 py-3">vg (m/s)</th>
             {showWavelengths ? (
               <>
-                <th className="table-head px-4 py-3">λc (mm)</th>
-                <th className="table-head px-4 py-3">λg (mm)</th>
+                <th scope="col" className="table-head px-4 py-3">λc (mm)</th>
+                <th scope="col" className="table-head px-4 py-3">λg (mm)</th>
               </>
             ) : null}
             {showImpedance ? (
               <>
-                <th className="table-head px-4 py-3">Z_TE (Ω)</th>
-                <th className="table-head px-4 py-3">Z_TM (Ω)</th>
+                <th scope="col" className="table-head px-4 py-3">Z_TE (Ω)</th>
+                <th scope="col" className="table-head px-4 py-3">Z_TM (Ω)</th>
               </>
             ) : null}
           </tr>
@@ -125,4 +127,6 @@ export default function ModeDataTable({
       </table>
     </div>
   );
-}
+});
+
+export default ModeDataTable;

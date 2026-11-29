@@ -22,7 +22,7 @@ const MODE_SERIES_STYLES = [
   { color: "#ef4444", dash: "12 4", label: "long-dash" }
 ];
 
-export default function FrequencyCharts({ analysis }) {
+const FrequencyCharts = React.memo(function FrequencyCharts({ analysis }) {
   const modes = analysis?.modes || [];
   const defaultModeId = analysis?.dominant?.[0] || modes[0]?.id || "";
   const [selectedId, setSelectedId] = useState(defaultModeId);
@@ -296,4 +296,6 @@ export default function FrequencyCharts({ analysis }) {
       </section>
     </div>
   );
-}
+});
+
+export default FrequencyCharts;

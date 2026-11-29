@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Check, Copy, Search } from "lucide-react";
 import { useWaveguide } from "../context/WaveguideContext";
-import { modesBelow, modesInRange, normalizeLabel, searchMode } from "../services/analysisAdapter";
+import { explainMissingMode, modesBelow, modesInRange, searchMode } from "../services/analysisAdapter";
 import ErrorBoundary from "../components/common/ErrorBoundary";
 import ModeDataTable from "../components/tables/ModeDataTable";
 import ModeLabel from "../components/common/ModeLabel";
@@ -11,73 +11,22 @@ import { formatFreqGHz } from "../utils/formatters";
 const PAGE_SIZE = 50;
 const QUERY_PREVIEW_LIMIT = 10;
 
-function explainMissingMode(rawQuery, analysis) {
-  const norm = normalizeLabel(rawQuery);
-  const match = norm.match(/^(TE|TM)(\d+),?(\d+)$/);
-  if (!match) {
-    return `Mode not found for “${rawQuery}”.`;
-  }
-  const type = match[1];
-  const m = Number(match[2]);
-  const n = Number(match[3]);
-  const canonical = m < 10 && n < 10 ? `${type}${m}${n}` : `${type}${m},${n}`;
-
-  if (type === "TM" && (m === 0 || n === 0)) {
-    return `${canonical} does not exist (TM needs m ≥ 1 and n ≥ 1).`;
-  }
-  if (type === "TE" && m === 0 && n === 0) {
-    return `TE00 does not exist (TE needs m + n ≥ 1).`;
-  }
-  const mMax = analysis?.input?.mMax;
-  const nMax = analysis?.input?.nMax;
-  if (typeof mMax === "number" && m > mMax) {
-    return `${canonical} exceeds m_max (${mMax}).`;
-  }
-  if (typeof nMax === "number" && n > nMax) {
-    return `${canonical} exceeds n_max (${nMax}).`;
-  }
-  return `Mode not found for “${rawQuery}”.`;
-}
-
-function roundToTenth(val) {
-  return (Math.round(val * 10) / 10).toFixed(1);
-}
-
 export default function ModeExplorer() {
-  const { analysis, analysisError, retryAnalysis } = useWaveguide();
+  const { analysis, analysisError, retryAnalysis, searchQueries, updateSearchQuery } = useWaveguide();
   const [filter, setFilter] = useState("ALL");
   const [page, setPage] = useState(1);
   const [copiedKey, setCopiedKey] = useState("");
-
-  const [exactQuery, setExactQuery] = useState("TE10");
-  const [belowInput, setBelowInput] = useState(() => String(analysis?.input?.fGHz ?? 10));
-  const [belowTouched, setBelowTouched] = useState(false);
   const [showAllBelow, setShowAllBelow] = useState(false);
-
-  const dominantFcGHz = analysis?.modes?.[0]?.fcGHz ?? null;
-  const defaultRangeMin = dominantFcGHz !== null ? roundToTenth(dominantFcGHz) : "6.0";
-  const defaultRangeMax = dominantFcGHz !== null ? roundToTenth(2 * dominantFcGHz) : "18.0";
-
-  const [minInput, setMinInput] = useState(defaultRangeMin);
-  const [maxInput, setMaxInput] = useState(defaultRangeMax);
   const [showAllRange, setShowAllRange] = useState(false);
 
-  useEffect(() => {
-    if (!belowTouched && analysis?.input?.fGHz !== undefined) {
-      setBelowInput(String(analysis.input.fGHz));
-    }
-  }, [analysis?.input?.fGHz, belowTouched]);
-
-  const geometryKey = analysis
-    ? `${analysis.input.aMm}:${analysis.input.bMm}:${analysis.input.mMax}:${analysis.input.nMax}`
-    : "";
+  const exactQuery = searchQueries.exact;
+  const belowInput = searchQueries.below;
+  const minInput = searchQueries.rangeMin;
+  const maxInput = searchQueries.rangeMax;
 
   useEffect(() => {
-    if (!geometryKey || dominantFcGHz === null) return;
-    setMinInput(roundToTenth(dominantFcGHz));
-    setMaxInput(roundToTenth(2 * dominantFcGHz));
     setShowAllRange(false);
-  }, [geometryKey, dominantFcGHz]);
+  }, [analysis]);
 
   const filterCounts = useMemo(() => {
     const modes = analysis?.modes || [];
@@ -199,7 +148,7 @@ export default function ModeExplorer() {
                 aria-label="Exact mode search"
                 placeholder="te 10, TE₁₀, or TM 1,1"
                 value={exactQuery}
-                onChange={(e) => setExactQuery(e.target.value)}
+                onChange={(e) => updateSearchQuery("exact", e.target.value)}
               />
               <Search size={15} className="pointer-events-none absolute right-3 top-3 text-[var(--wg-ink2)]" />
             </div>
@@ -243,10 +192,7 @@ export default function ModeExplorer() {
               className="wg-field mt-1.5"
               aria-label="Below frequency threshold GHz"
               value={belowInput}
-              onChange={(e) => {
-                setBelowTouched(true);
-                setBelowInput(e.target.value);
-              }}
+              onChange={(e) => updateSearchQuery("below", e.target.value)}
             />
           </label>
           <div aria-live="polite" className="mt-3 space-y-2 text-xs">
@@ -288,7 +234,7 @@ export default function ModeExplorer() {
                 className="wg-field mt-1.5"
                 aria-label="Cutoff range min GHz"
                 value={minInput}
-                onChange={(e) => setMinInput(e.target.value)}
+                onChange={(e) => updateSearchQuery("rangeMin", e.target.value)}
               />
             </label>
             <label className="block text-xs text-[var(--wg-ink2)]">
@@ -299,7 +245,7 @@ export default function ModeExplorer() {
                 className="wg-field mt-1.5"
                 aria-label="Cutoff range max GHz"
                 value={maxInput}
-                onChange={(e) => setMaxInput(e.target.value)}
+                onChange={(e) => updateSearchQuery("rangeMax", e.target.value)}
               />
             </label>
           </div>

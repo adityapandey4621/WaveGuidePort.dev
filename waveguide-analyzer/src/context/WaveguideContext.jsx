@@ -14,6 +14,10 @@ const DEFAULT_RAW = {
 
 const WaveguideContext = createContext(null);
 
+function roundToTenth(val) {
+  return (Math.round(val * 10) / 10).toFixed(1);
+}
+
 function resolveInitialFromParams(searchParams) {
   const hasExplicit = ["a", "b", "f", "m", "n"].some((k) => searchParams.has(k));
   if (hasExplicit) {
@@ -108,6 +112,47 @@ export function WaveguideProvider({ children }) {
     }
   }, [debouncedParsed, retryCount]);
 
+  const dominantFcGHz = analysis?.modes?.[0]?.fcGHz ?? null;
+  const [searchQueries, setSearchQueries] = useState(() => ({
+    exact: "TE10",
+    below: String(analysis?.input?.fGHz ?? initial.raw.f),
+    belowTouched: false,
+    rangeMin: dominantFcGHz !== null ? roundToTenth(dominantFcGHz) : "6.6",
+    rangeMax: dominantFcGHz !== null ? roundToTenth(2 * dominantFcGHz) : "13.1"
+  }));
+
+  useEffect(() => {
+    if (analysis?.input?.fGHz === undefined) return;
+    setSearchQueries((prev) =>
+      prev.belowTouched ? prev : { ...prev, below: String(analysis.input.fGHz) }
+    );
+  }, [analysis?.input?.fGHz]);
+
+  const geometryKey = analysis
+    ? `${analysis.input.aMm}:${analysis.input.bMm}:${analysis.input.mMax}:${analysis.input.nMax}`
+    : "";
+  const lastGeometryRef = useRef(geometryKey);
+
+  useEffect(() => {
+    if (!geometryKey || dominantFcGHz === null) return;
+    if (geometryKey === lastGeometryRef.current) return;
+    lastGeometryRef.current = geometryKey;
+    setSearchQueries((prev) => ({
+      ...prev,
+      rangeMin: roundToTenth(dominantFcGHz),
+      rangeMax: roundToTenth(2 * dominantFcGHz)
+    }));
+  }, [geometryKey, dominantFcGHz]);
+
+  const updateSearchQuery = useCallback((key, value) => {
+    setSearchQueries((prev) => {
+      if (key === "below") {
+        return { ...prev, below: value, belowTouched: true };
+      }
+      return { ...prev, [key]: value };
+    });
+  }, []);
+
   const retryAnalysis = useCallback(() => {
     setRetryCount((c) => c + 1);
   }, []);
@@ -166,6 +211,8 @@ export function WaveguideProvider({ children }) {
       analysis,
       analysisError,
       retryAnalysis,
+      searchQueries,
+      updateSearchQuery,
       updateValue,
       applyPreset,
       resetInputs,
@@ -179,6 +226,8 @@ export function WaveguideProvider({ children }) {
       analysis,
       analysisError,
       retryAnalysis,
+      searchQueries,
+      updateSearchQuery,
       updateValue,
       applyPreset,
       resetInputs,

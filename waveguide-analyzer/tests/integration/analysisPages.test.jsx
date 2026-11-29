@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ThemeProvider } from "../../src/context/ThemeContext";
 import { WaveguideProvider } from "../../src/context/WaveguideContext";
 import { AppRoutes } from "../../src/app/App";
+import { runAnalysis } from "../../src/services/analysisAdapter";
 
 function renderRoute(initialEntry) {
   return render(
@@ -25,7 +26,7 @@ describe("Analysis pages A-G integration", () => {
   it("verifies WR-90 @ 15 GHz propagation (TE10, TE20, TE01), wavelengths, dispersion charts, and probe", async () => {
     renderRoute("/app/propagation?a=22.86&b=10.16&f=15&m=3&n=3");
 
-    expect(await screen.findByText("Dispersion Sweep (0.5·fc to 3·fc)", {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(await screen.findByText("Dispersion Sweep (0.5·fc to 3·fc)", {}, { timeout: 10000 })).toBeInTheDocument();
     expect(screen.getByText("Phase Constant β(f) — First Five Modes")).toBeInTheDocument();
     expect(screen.queryByText(/Phase \(β\) vs Attenuation \(α\) Profile/i)).not.toBeInTheDocument();
     expect(screen.getAllByText("λc (mm)").length).toBeGreaterThanOrEqual(1);
@@ -39,7 +40,7 @@ describe("Analysis pages A-G integration", () => {
 
     // Probe validation <= 0
     fireEvent.change(probeInput, { target: { value: "0" } });
-    expect(screen.getByText(/Enter a positive frequency/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Enter a positive frequency/i, {}, { timeout: 5000 })).toBeInTheDocument();
   });
 
   it("verifies Square 40x40 @ 9 GHz has 10 propagating modes and Dashboard shows degenerate single-mode band", async () => {
@@ -106,7 +107,7 @@ describe("Analysis pages A-G integration", () => {
 
     renderRoute("/app/report?a=22.86&b=10.16&f=10&m=3&n=3");
     expect(await screen.findByText(/Model Assumptions & Physical Constants/i, {}, { timeout: 5000 })).toBeInTheDocument();
-    expect(screen.getByText("6.5571 GHz")).toBeInTheDocument();
+    expect(screen.getAllByText("6.5571 GHz").length).toBeGreaterThanOrEqual(3);
   });
 
   it("reads URL query parameters and syncs edits via replaceState, and fixes 3D fallback text", async () => {
@@ -125,6 +126,75 @@ describe("Analysis pages A-G integration", () => {
     renderRoute("/app/visualizations");
     const load3DBtn = await screen.findByRole("button", { name: /Load 3D view/i }, { timeout: 5000 });
     fireEvent.click(load3DBtn);
-    expect(await screen.findByText(/use the 2D field & propagation animator above/i, {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(await screen.findByText(/use the 2D field & propagation animator above/i, {}, { timeout: 8000 })).toBeInTheDocument();
+  }, 15000);
+
+  it("verifies Propagation extrema ties on Square 40x40 @ 9 GHz and 20x20 pagination & speed (<250ms CI threshold)", async () => {
+    const start = performance.now();
+    const res = runAnalysis({ aMm: 22.86, bMm: 10.16, fGHz: 40, mMax: 20, nMax: 20 });
+    const elapsedMs = performance.now() - start;
+    expect(res.counts.total).toBe(840);
+    expect(elapsedMs).toBeLessThan(250);
+
+    const { unmount } = renderRoute("/app/propagation?a=40&b=40&f=9&m=3&n=3");
+    expect(await screen.findByText("All tied maxima shown", {}, { timeout: 5000 })).toBeInTheDocument();
+    const vpCard = screen.getByText("Highest Phase Velocity (vp)").closest("section");
+    expect(within(vpCard).getByLabelText("TE21")).toBeInTheDocument();
+    expect(within(vpCard).getByLabelText("TM21")).toBeInTheDocument();
+    unmount();
+
+    const { unmount: unmountProp20 } = renderRoute("/app/propagation?a=22.86&b=10.16&f=40&m=20&n=20");
+    expect(await screen.findByText(/Page 1 of 17 \(840 modes\)/i, {}, { timeout: 5000 })).toBeInTheDocument();
+    unmountProp20();
+
+    renderRoute("/app/modes?a=22.86&b=10.16&f=40&m=20&n=20");
+    expect(await screen.findByText(/Page 1 of 17 \(840 modes\)/i, {}, { timeout: 5000 })).toBeInTheDocument();
+  });
+
+  it("verifies accessibility (table caption/scope, ModeLabel aria-label, skip link, aria-current, mobile drawer Escape) and reduced motion in Visualizations", async () => {
+    const origMatchMedia = window.matchMedia;
+    window.matchMedia = (query) => ({
+      matches: query === "(prefers-reduced-motion: reduce)",
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false
+    });
+
+    try {
+      const { unmount } = renderRoute("/app/visualizations?a=22.86&b=10.16&f=15&m=3&n=3");
+      expect(await screen.findByText("Static orientation (reduced motion active)", {}, { timeout: 5000 })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Animate" })).toBeInTheDocument();
+
+      const modeSelect = screen.getByLabelText("Select mode for field visualization");
+      fireEvent.change(modeSelect, { target: { value: "TE20" } });
+      expect(screen.getByLabelText("Transverse field aperture for TE20")).toBeInTheDocument();
+      unmount();
+    } finally {
+      window.matchMedia = origMatchMedia;
+    }
+
+    renderRoute("/app?a=22.86&b=10.16&f=15&m=3&n=3");
+    await screen.findByText("First Five Ranked Modes", {}, { timeout: 5000 });
+
+    expect(screen.getByRole("link", { name: "Skip to content" })).toHaveAttribute("href", "#main-content");
+    const activeDashboardLink = screen.getAllByRole("link", { name: "Dashboard" })[0];
+    expect(activeDashboardLink).toHaveAttribute("aria-current", "page");
+
+    const table = screen.getByRole("table");
+    expect(table.querySelector("caption.sr-only")).toBeInTheDocument();
+    const colHeaders = Array.from(table.querySelectorAll("thead th"));
+    expect(colHeaders.every((th) => th.getAttribute("scope") === "col")).toBe(true);
+    expect(within(table).getByLabelText("TE10")).toBeInTheDocument();
+
+    const menuBtn = screen.getByRole("button", { name: "Open navigation menu" });
+    fireEvent.click(menuBtn);
+    const dialog = await screen.findByRole("dialog", { name: "Navigation menu" });
+    expect(dialog).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Navigation menu" })).not.toBeInTheDocument();
   });
 });

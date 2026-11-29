@@ -86,6 +86,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
+  min-height: 40px;
   border-radius: 999px;
   background: var(--wg-ink);
   color: var(--wg-paper);
@@ -103,6 +104,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
+  min-height: 40px;
   border-radius: 999px;
   background: var(--wg-soft);
   color: #10150d;
@@ -120,6 +122,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
+  min-height: 40px;
   border-radius: 999px;
   border: 1px solid var(--wg-line);
   background: transparent;
@@ -135,6 +138,7 @@
 
 .wg-field {
   width: 100%;
+  min-height: 42px;
   border: 1px solid var(--wg-line);
   border-radius: 14px;
   background: var(--wg-paper);
@@ -180,21 +184,29 @@
 }
 
 @media print {
+  html,
+  body,
   .wg-root {
     background: #ffffff !important;
+    background-image: none !important;
     color: #10150d !important;
     --wg-paper: #ffffff;
     --wg-card: #ffffff;
     --wg-ink: #10150d;
     --wg-ink2: #3b4437;
-    --wg-line: rgba(16, 21, 13, 0.2);
+    --wg-line: rgba(16, 21, 13, 0.22);
   }
   .no-print {
     display: none !important;
   }
   .wg-card {
+    background: #ffffff !important;
     border-radius: 12px !important;
     box-shadow: none !important;
     break-inside: avoid;
+  }
+  .print-page-break {
+    break-before: page;
+    page-break-before: always;
   }
 }

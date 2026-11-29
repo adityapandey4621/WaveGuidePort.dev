@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
@@ -148,13 +148,26 @@ function Waveguide3DInner({ aMm, bMm, mode, reducedMotion }) {
   );
 }
 
-export default function Waveguide3D({
+const Waveguide3D = React.memo(function Waveguide3D({
   aMm = 22.86,
   bMm = 10.16,
   modeId = "TE10",
   mode = null,
   reducedMotion = false
 }) {
+  const [systemReduced, setSystemReduced] = useState(() =>
+    typeof window !== "undefined" ? Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) : false
+  );
+  useEffect(() => {
+    const mq = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    if (!mq) return undefined;
+    const sync = () => setSystemReduced(Boolean(mq.matches));
+    sync();
+    mq.addEventListener?.("change", sync);
+    return () => mq.removeEventListener?.("change", sync);
+  }, []);
+  const effectiveReduced = Boolean(reducedMotion || systemReduced);
+
   const webglSupported = useMemo(() => {
     try {
       const canvas = document.createElement("canvas");
@@ -182,13 +195,19 @@ export default function Waveguide3D({
   }
 
   return (
-    <div className="h-72 w-full overflow-hidden rounded-2xl border border-[var(--wg-line)] bg-[#0b110e]">
+    <div
+      className="h-72 w-full overflow-hidden rounded-2xl border border-[var(--wg-line)] bg-[#0b110e]"
+      role="img"
+      aria-label={`Interactive 3D waveguide propagation envelope for ${mode?.id || modeId}`}
+    >
       <Canvas camera={{ position: [3.2, 2.1, 4.4], fov: 42 }}>
         <ambientLight intensity={0.8} />
         <directionalLight position={[4, 6, 4]} intensity={1.1} />
-        <Waveguide3DInner aMm={aMm} bMm={bMm} mode={mode} reducedMotion={reducedMotion} />
+        <Waveguide3DInner aMm={aMm} bMm={bMm} mode={mode} reducedMotion={effectiveReduced} />
         <OrbitControls enablePan={false} />
       </Canvas>
     </div>
   );
-}
+});
+
+export default Waveguide3D;

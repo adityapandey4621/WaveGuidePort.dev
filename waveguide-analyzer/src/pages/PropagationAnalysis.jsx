@@ -9,10 +9,12 @@ import ModeLabel from "../components/common/ModeLabel";
 import FrequencyCharts from "../visualizations/FrequencyCharts";
 
 const PROBE_PREVIEW_LIMIT = 10;
+const PAGE_SIZE = 50;
 
 export default function PropagationAnalysis() {
   const { analysis, analysisError, retryAnalysis } = useWaveguide();
   const [propagatingOnly, setPropagatingOnly] = useState(false);
+  const [page, setPage] = useState(1);
   const [probeFreq, setProbeFreq] = useState(() => String(analysis?.input?.fGHz ?? 10));
   const [probeTouched, setProbeTouched] = useState(false);
   const [showAllProbe, setShowAllProbe] = useState(false);
@@ -57,6 +59,10 @@ export default function PropagationAnalysis() {
     return propagatingOnly ? analysis.modes.filter((m) => m.status === "Propagating") : analysis.modes;
   }, [analysis, propagatingOnly]);
 
+  useEffect(() => {
+    setPage(1);
+  }, [analysis, propagatingOnly]);
+
   if (analysisError) {
     return <ErrorBoundary error={analysisError} onRetry={retryAnalysis} />;
   }
@@ -87,6 +93,9 @@ export default function PropagationAnalysis() {
 
   const probeTruncatedCount = Math.max(0, probeResults.length - PROBE_PREVIEW_LIMIT);
   const displayedProbeModes = showAllProbe ? probeResults : probeResults.slice(0, PROBE_PREVIEW_LIMIT);
+  const totalPages = Math.max(1, Math.ceil(visibleModes.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedVisibleModes = visibleModes.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   return (
     <div className="space-y-5">
@@ -155,7 +164,39 @@ export default function PropagationAnalysis() {
           </label>
         </div>
 
-        <ModeDataTable modes={visibleModes} showWavelengths showImpedance />
+        <ModeDataTable
+          modes={pagedVisibleModes}
+          showRank
+          rankOffset={(safePage - 1) * PAGE_SIZE}
+          showWavelengths
+          showImpedance
+          caption="Propagation parameters including wavelengths and wave impedances"
+        />
+        {totalPages > 1 ? (
+          <div className="flex items-center justify-between border-t border-[var(--wg-line)] px-5 py-3 text-xs text-[var(--wg-ink2)]">
+            <span>
+              Page {safePage} of {totalPages} ({visibleModes.length} modes)
+            </span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="wg-btn-outline px-3 py-1 text-xs disabled:opacity-40"
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="wg-btn-outline px-3 py-1 text-xs disabled:opacity-40"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        ) : null}
       </section>
 
       <section className="wg-card overflow-hidden">

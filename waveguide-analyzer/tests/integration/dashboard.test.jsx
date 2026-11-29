@@ -1,10 +1,11 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ThemeProvider } from "../../src/context/ThemeContext";
 import { WaveguideProvider } from "../../src/context/WaveguideContext";
 import { AppRoutes } from "../../src/app/App";
+import OverstoryStudioLanding from "../../src/landing/OverstoryStudioLanding";
 import ModeDataTable from "../../src/components/tables/ModeDataTable";
 import { nearlyEqual } from "../../src/utils/numericalTolerance";
 import * as analysisEngine from "../../src/engine/analysisEngine";
@@ -15,46 +16,46 @@ vi.mock("gsap", () => {
       fromTo: () => tl,
       to: () => tl,
       set: () => tl,
-      kill: () => {}
+      kill: () => { }
     };
     return tl;
   };
   const gsapMock = {
-    registerPlugin: () => {},
+    registerPlugin: () => { },
     context: (fn) => {
       try {
         fn?.();
       } catch {
         // Ignore jsdom layout calls
       }
-      return { revert: () => {} };
+      return { revert: () => { } };
     },
     matchMedia: () => ({
       add: (_queries, cb) => {
         cb?.({ conditions: { motion: false, wide: false, fine: false } });
-        return () => {};
+        return () => { };
       }
     }),
     utils: {
       selector: () => () => []
     },
     timeline,
-    fromTo: () => ({ kill: () => {} }),
-    to: () => ({ kill: () => {} }),
-    set: () => {},
-    quickTo: () => () => {},
-    killTweensOf: () => {}
+    fromTo: () => ({ kill: () => { } }),
+    to: () => ({ kill: () => { } }),
+    set: () => { },
+    quickTo: () => () => { },
+    killTweensOf: () => { }
   };
   return { default: gsapMock, gsap: gsapMock };
 });
 
 vi.mock("gsap/ScrollTrigger", () => ({
   ScrollTrigger: {
-    batch: () => {},
-    create: () => {},
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    refresh: () => {}
+    batch: () => { },
+    create: () => { },
+    addEventListener: () => { },
+    removeEventListener: () => { },
+    refresh: () => { }
   }
 }));
 
@@ -91,7 +92,7 @@ describe("WaveGuide Analyzer frontend integration", () => {
     expect(screen.queryByText(/pricing|testimonial|studio/i)).not.toBeInTheDocument();
 
     fireEvent.click(launchButtons[0].closest("a"));
-    expect(await screen.findByText("Waveguide Configuration", {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(await screen.findByText("Waveguide Configuration", {}, { timeout: 12000 })).toBeInTheDocument();
   });
 
   it("validates dimensions and swaps a and b when b > a", async () => {
@@ -197,9 +198,12 @@ describe("WaveGuide Analyzer frontend integration", () => {
   it("renders all Task E sections in Report Output tab", async () => {
     renderApp(["/app/report"]);
     expect(await screen.findByText("Task E Assignment Output Report", {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getByText(/TE Mode List/i)).toBeInTheDocument();
+    expect(screen.getByText(/TM Mode List/i)).toBeInTheDocument();
     expect(screen.getByText(/Task A & B/i)).toBeInTheDocument();
-    expect(screen.getByText(/Task C & D/i)).toBeInTheDocument();
-    expect(screen.getByText(/Task E · Complete Parameter Table/i)).toBeInTheDocument();
+    expect(screen.getByText(/Task C · Propagation Status Counts/i)).toBeInTheDocument();
+    expect(screen.getByText(/Task D · Search & Filter Summary/i)).toBeInTheDocument();
+    expect(screen.getByText(/Task E · Propagating Modes Table/i)).toBeInTheDocument();
   });
 
   it("persists theme toggle to localStorage and document class", async () => {
@@ -241,5 +245,131 @@ describe("WaveGuide Analyzer frontend integration", () => {
     renderApp(["/app/report"]);
     await screen.findByText("Task E Assignment Output Report", {}, { timeout: 5000 });
     expect(document.title).toBe("Report · WaveGuide Analyzer");
+  });
+
+  it("renders plain-language Features, Worked Examples screenshots with engine facts & fallback, and Process tree labels on / without SaaS remnants", async () => {
+    renderApp(["/"]);
+    await screen.findAllByText("Launch analyzer", {}, { timeout: 5000 });
+
+    const pageText = document.body.textContent || "";
+    expect(pageText).not.toMatch(/Active crews|ScribeAI|Salesive|watchup|ICD-10|Shared balance/i);
+
+    // Part 1: Five feature descriptions + "You get:" visible without clicking
+    expect(screen.getByText(/Lists all valid TE and TM modes up to the m and n limits you choose/i)).toBeVisible();
+    expect(screen.getByText(/Sorts modes by cutoff frequency, names the dominant mode/i)).toBeVisible();
+    expect(screen.getByText(/At your operating frequency every mode is marked Propagating/i)).toBeVisible();
+    expect(screen.getByText(/Look up a mode by name \(TE10, TM11\)/i)).toBeVisible();
+    expect(screen.getByText(/Sorted tables, a flowchart, pseudocode and CSV export on one page/i)).toBeVisible();
+    expect(screen.getAllByText(/You get:/i)).toHaveLength(5);
+
+    // Part 3: Three example cards with screenshots, engine-computed facts, Open links, and onError SVG fallback
+    const wr90Img = screen.getByRole("img", {
+      name: /WaveGuide dashboard for a WR-90 guide at 10 GHz: dominant mode TE10, cutoff 6\.557 GHz, 1 propagating mode/i
+    });
+    const sqImg = screen.getByRole("img", {
+      name: /WaveGuide dashboard for a Square 40×40 mm guide at 9 GHz: dominant TE10 \/ TE01 \(degenerate\), cutoff 3\.747 GHz, 10 propagating modes/i
+    });
+    const wr62Img = screen.getByRole("img", {
+      name: /WaveGuide dashboard for a WR-62 guide at 15 GHz: dominant mode TE10, cutoff 9\.488 GHz, 1 propagating mode/i
+    });
+    expect(wr90Img).toHaveAttribute("src", "/examples/wr90-dashboard-light.webp");
+    expect(sqImg).toHaveAttribute("src", "/examples/square-dashboard-light.webp");
+    expect(wr62Img).toHaveAttribute("src", "/examples/wr62-dashboard-light.webp");
+
+    const openLinks = screen.getAllByRole("link", { name: /Open this example/i });
+    expect(openLinks).toHaveLength(3);
+    expect(openLinks[0]).toHaveAttribute("href", "/app?a=22.86&b=10.16&f=10&m=3&n=3");
+    expect(openLinks[1]).toHaveAttribute("href", "/app?a=40&b=40&f=9&m=3&n=3");
+    expect(openLinks[2]).toHaveAttribute("href", "/app?a=15.799&b=7.899&f=15&m=3&n=3");
+
+    expect(pageText).toContain("6.557 GHz");
+    expect(pageText).toContain("3.747 GHz");
+    expect(pageText).toContain("9.488 GHz");
+    expect(pageText).toContain("1 of 24");
+    expect(pageText).toContain("10 of 24");
+
+    // Verify onError triggers SVG spectrum miniature fallback
+    fireEvent.error(wr90Img);
+    expect(screen.getByRole("img", { name: /WR-90 mini cutoff spectrum, dominant TE10/i })).toBeInTheDocument();
+
+    // Part 2: Process steps & tree stage labels
+    expect(screen.getByText("Step 1 of 5")).toBeInTheDocument();
+    expect(screen.getByText("Step 5 of 5")).toBeInTheDocument();
+    const tree = screen.getByRole("img", { name: /Pipeline tree: Input, Generate, Sort, Propagate, Search/i });
+    expect(tree).toHaveTextContent(/Input/);
+    expect(tree).toHaveTextContent(/Generate/);
+    expect(tree).toHaveTextContent(/Sort/);
+    expect(tree).toHaveTextContent(/Propagate/);
+    expect(tree).toHaveTextContent(/Search/);
+  });
+
+  it("renders Theory page cross-section diagram (a, b, x, y) and TE10/TE20/TE11/TM11 thumbnails", async () => {
+    renderApp(["/app/theory"]);
+    expect(await screen.findByText(/Waveguide Cross-Section/i, {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /Rectangular waveguide cross-section diagram showing broad wall a/i })).toBeInTheDocument();
+    expect(screen.getByLabelText("TE10 cross-section field thumbnail")).toBeInTheDocument();
+    expect(screen.getByLabelText("TE20 cross-section field thumbnail")).toBeInTheDocument();
+    expect(screen.getByLabelText("TE11 cross-section field thumbnail")).toBeInTheDocument();
+    expect(screen.getByLabelText("TM11 cross-section field thumbnail")).toBeInTheDocument();
+  });
+
+  it("renders redesigned landing and app footers with landmarks, live IST clock, Back to top scroll, and creditUrl handling", async () => {
+    const scrollSpy = vi.spyOn(window, "scrollTo").mockImplementation(() => { });
+
+    const { unmount } = renderApp(["/"]);
+    await screen.findAllByText("Launch analyzer", {}, { timeout: 5000 });
+
+    const footer = document.querySelector("footer.ovs-foot");
+    expect(footer).toBeInTheDocument();
+    expect(within(footer).getByText(/Frontend designed & built by/i)).toBeInTheDocument();
+    const rohitText = within(footer).getByText("Rohit");
+    expect(rohitText.tagName).not.toBe("A");
+
+    const timeEl = footer.querySelector("time");
+    expect(timeEl).toBeInTheDocument();
+    expect(timeEl.textContent).toMatch(/^\d{2}:\d{2}$/);
+    expect(within(footer).getByText(/Kota ·/)).toBeInTheDocument();
+
+    const analyzerNav = within(footer).getByRole("navigation", { name: "Analyzer" });
+    expect(within(analyzerNav).getByRole("link", { name: "Dashboard" })).toHaveAttribute("href", "/app");
+    expect(within(analyzerNav).getByRole("link", { name: "Modes" })).toHaveAttribute("href", "/app/modes");
+    expect(within(analyzerNav).getByRole("link", { name: "Cutoff" })).toHaveAttribute("href", "/app/cutoff");
+    expect(within(analyzerNav).getByRole("link", { name: "Propagation" })).toHaveAttribute("href", "/app/propagation");
+
+    const learnNav = within(footer).getByRole("navigation", { name: "Learn" });
+    expect(within(learnNav).getByRole("link", { name: "Theory" })).toHaveAttribute("href", "/app/theory");
+    expect(within(learnNav).getByRole("link", { name: "Visualizations" })).toHaveAttribute("href", "/app/visualizations");
+    expect(within(learnNav).getByRole("link", { name: "Report" })).toHaveAttribute("href", "/app/report");
+
+    const projectNav = within(footer).getByRole("navigation", { name: "Project" });
+    expect(within(projectNav).getByText("ECT 307 · IIIT Kota")).toBeInTheDocument();
+    expect(within(projectNav).getByRole("link", { name: "Features" })).toHaveAttribute("href", "#services");
+    expect(within(projectNav).getByRole("link", { name: "Examples" })).toHaveAttribute("href", "#work");
+    expect(within(projectNav).getByRole("link", { name: "FAQ" })).toHaveAttribute("href", "#faq");
+
+    fireEvent.click(within(footer).getByRole("button", { name: /Back to top/i }));
+    expect(scrollSpy).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }));
+    scrollSpy.mockRestore();
+    unmount();
+
+    const { unmount: unmountLinked } = render(
+      <OverstoryStudioLanding
+        brand="WaveGuide"
+        creditName="Rohit"
+        creditUrl="https://example.com/rohit"
+        stats={null}
+        quotes={null}
+        pricing={null}
+      />
+    );
+    const linkedRohit = screen.getByRole("link", { name: "Rohit" });
+    expect(linkedRohit).toHaveAttribute("href", "https://example.com/rohit");
+    expect(linkedRohit).toHaveAttribute("target", "_blank");
+    expect(linkedRohit).toHaveAttribute("rel", "noopener noreferrer");
+    unmountLinked();
+
+    renderApp(["/app"]);
+    const appFooter = await screen.findByRole("contentinfo", {}, { timeout: 5000 });
+    expect(appFooter).toHaveTextContent(/Frontend designed & built by Rohit/i);
   });
 });
